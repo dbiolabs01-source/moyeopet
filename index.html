@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>내 주변 반려동물 서비스</title>
+<style>
+  :root { --ink:#1d2330; --sub:#667085; --line:#e4e7ec; --bg:#f7f8fa; --brand:#ff6b3d; }
+  * { box-sizing:border-box; }
+  html,body { height:100%; margin:0; font-family:-apple-system,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif; color:var(--ink); }
+  #app { display:grid; grid-template-columns:380px 1fr; grid-template-rows:auto 1fr; height:100%; }
+  header { grid-column:1/-1; display:flex; align-items:center; gap:12px; padding:10px 16px; border-bottom:1px solid var(--line); background:#fff; }
+  header h1 { font-size:18px; margin:0; letter-spacing:-.3px; color:var(--brand); }
+  #q { flex:1; max-width:420px; padding:9px 12px; border:1px solid var(--line); border-radius:10px; font-size:14px; }
+  #near { padding:9px 14px; border:0; border-radius:10px; background:var(--ink); color:#fff; font-size:14px; cursor:pointer; white-space:nowrap; }
+  #side { display:flex; flex-direction:column; min-height:0; border-right:1px solid var(--line); background:#fff; }
+  #chips { display:flex; flex-wrap:wrap; gap:6px; padding:12px 14px; border-bottom:1px solid var(--line); }
+  .chip { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border:1px solid var(--line); border-radius:999px; font-size:13px; background:#fff; cursor:pointer; user-select:none; }
+  .chip i { width:9px; height:9px; border-radius:50%; display:inline-block; }
+  .chip.off { opacity:.4; }
+  #status { padding:8px 14px; font-size:12px; color:var(--sub); background:var(--bg); border-bottom:1px solid var(--line); }
+  #list { overflow:auto; flex:1; }
+  .item { padding:12px 14px; border-bottom:1px solid var(--line); cursor:pointer; }
+  .item:hover { background:var(--bg); }
+  .item b, .pop b { font-size:15px; }
+  .tag { font-size:11px; padding:2px 7px; border-radius:6px; color:#fff; margin-left:6px; vertical-align:2px; white-space:nowrap; }
+  .meta { font-size:13px; color:var(--sub); margin-top:3px; }
+  .acts { margin-top:7px; display:flex; flex-wrap:wrap; gap:6px 10px; font-size:13px; }
+  .acts a { color:var(--brand); text-decoration:none; font-weight:600; }
+  #map { min-height:0; }
+  .dot { width:15px; height:15px; border-radius:50%; border:2px solid #fff; box-shadow:0 1px 3px rgba(0,0,0,.35); cursor:pointer; }
+  .me { width:18px; height:18px; border-radius:50%; background:#111; border:3px solid #fff; box-shadow:0 0 0 2px #111; }
+  .pop { position:relative; width:290px; background:#fff; border-radius:12px; padding:12px 14px; box-shadow:0 6px 24px rgba(0,0,0,.22); font-size:13px; margin-bottom:14px; white-space:normal; }
+  .pop .x { position:absolute; top:6px; right:10px; cursor:pointer; color:var(--sub); font-size:18px; }
+  .live { margin-top:6px; font-size:13px; }
+  @media (max-width:760px) {
+    #app { grid-template-columns:1fr; grid-template-rows:auto 45% 1fr; }
+    #map { grid-row:2; } #side { grid-row:3; border-right:0; border-top:1px solid var(--line); }
+    header h1 { font-size:16px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1 id="brand"></h1>
+    <input id="q" type="search" placeholder="이름·주소로 찾기 (예: 역삼 미용)">
+    <button id="near">내 주변</button>
+  </header>
+  <div id="side">
+    <div id="chips"></div>
+    <div id="status">불러오는 중…</div>
+    <div id="list"></div>
+  </div>
+  <div id="map"></div>
+</div>
+<script src="config.js"></script>
+<script>
+document.getElementById("brand").textContent = APP.name;
+document.title = APP.name + " — 내 주변 반려동물 서비스";
+const KINDS = {
+  hospital:{n:"동물병원",c:"#e5484d"}, grooming:{n:"미용",c:"#d6409f"}, boarding:{n:"호텔·유치원",c:"#8e4ec6"},
+  transport:{n:"펫택시",c:"#3e63dd"}, pharmacy:{n:"동물약국",c:"#12a594"}, cremation:{n:"장례",c:"#6f6e77"},
+  exhibition:{n:"펫카페·전시",c:"#f76b15"}, shop:{n:"용품점",c:"#978365"}, cafe:{n:"동반 카페·식당",c:"#ad7f58"},
+  stay:{n:"동반 펜션·숙소",c:"#0090ff"}, tour:{n:"동반 여행·장소",c:"#30a46c"}, culture:{n:"동반 문화시설",c:"#46a758"}
+};
+const MAX = 300, $ = id => document.getElementById(id);
+let all = [], on = new Set(["hospital","grooming","boarding"]), me = null, shown = [], byId = new Map();
+let COUNTS = {}, map, places, overlays = [], popup = null, meMark = null;
+const loaded = new Set();
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const dist = (a,b,c,d) => { const R=6371000, p=Math.PI/180, x=(d-b)*p*Math.cos((a+c)*p/2), y=(c-a)*p; return Math.sqrt(x*x+y*y)*R; };
+const fmt = m => m < 1000 ? Math.round(m/10)*10 + "m" : (m/1000).toFixed(1) + "km";
+
+async function load(k) {            // 종류를 켤 때 그 종류 파일만 받아 온다
+  if (loaded.has(k)) return; loaded.add(k);
+  try { const d = await (await fetch("data/" + k + ".json")).json(); all = all.concat(d); }
+  catch (e) { loaded.delete(k); }
+}
+function chips() {
+  const el = $("chips"); el.innerHTML = "";
+  for (const [k,v] of Object.entries(KINDS)) {
+    const b = document.createElement("span");
+    b.className = "chip" + (on.has(k) ? "" : " off");
+    b.innerHTML = `<i style="background:${v.c}"></i>${v.n} <small style="color:#98a2b3">${(COUNTS[k]||0).toLocaleString()}</small>`;
+    b.onclick = async () => { on.has(k) ? on.delete(k) : on.add(k); chips(); await load(k); draw(); };
+    el.appendChild(b);
+  }
+}
+function tags(p) {
+  const order = Object.keys(KINDS);
+  const ks = [p.kind, ...(p.also || [])].sort((a,b) => order.indexOf(a) - order.indexOf(b));
+  return ks.map(k => `<span class="tag" style="background:${KINDS[k].c}">${k === p.kind ? esc(p.label) : KINDS[k].n}</span>`).join("");
+}
+function extra(p) {
+  const rows = [];
+  if (p.hours) rows.push("운영 " + esc(p.hours) + (p.closed ? " · 휴무 " + esc(p.closed) : ""));
+  if (p.desc) rows.push(esc(p.desc));
+  const bits = [];
+  if (p.parking) bits.push(p.parking === "Y" ? "주차 가능" : "주차 불가");
+  if (p.size) bits.push("입장 " + esc(p.size));
+  if (p.petfee) bits.push("동반 추가요금 " + esc(p.petfee));
+  if (bits.length) rows.push(bits.join(" · "));
+  if (p.rule && p.rule !== "제한사항 없음") rows.push("제한: " + esc(p.rule));
+  if (p.info_date) rows.push(`<span style="color:#98a2b3">운영 정보 기준일 ${esc(p.info_date)} (바뀌었을 수 있음)</span>`);
+  return rows.map(r => `<div class="meta">${r}</div>`).join("");
+}
+function links(p) {
+  const q = encodeURIComponent(p.name + " " + p.addr.split(" ").slice(0,3).join(" "));
+  return `<div class="acts">${p.tel ? `<a href="tel:${esc(p.tel)}">전화 ${esc(p.tel)}</a>` : ""}
+    ${p.web && /^https?:\/\//.test(p.web) ? `<a target="_blank" rel="noopener" href="${esc(p.web)}">홈페이지</a>` : ""}
+    <a target="_blank" rel="noopener" href="https://map.naver.com/p/search/${q}">네이버에서 후기 보기</a>
+    <a target="_blank" rel="noopener" href="https://map.kakao.com/?q=${q}">카카오맵</a></div>`;
+}
+
+// ---- 상호 비교: 흔한 말을 빼고 닮았는지 본다 (수집기 link.py 와 같은 기준)
+const GENERIC = ["주식회사","(주)","㈜","동물메디컬센터","동물의료센터","동물병원","동물약국","반려동물","애견","애묘","미용실","미용","호텔","유치원","살롱","그루밍","스파","카페","샵","펫","24시","점"];
+const core = s => { s = s.replace(/\([^)]*\)/g, ""); GENERIC.forEach(g => s = s.split(g).join("")); return s.replace(/[^0-9A-Za-z가-힣]/g, "").toLowerCase(); };
+const alike = (a,b) => { if (!a || !b) return false; if (a === b || (a.length >= 2 && b.includes(a)) || (b.length >= 2 && a.includes(b))) return true; let n = 0; while (n < a.length && n < b.length && a[n] === b[n]) n++; return n >= 3; };
+
+// ---- 전화번호가 비어 있으면, 누른 순간에만 카카오에 물어본다 (받은 값은 저장하지 않는다)
+function liveLookup(p, box) {
+  if (p.tel || !places) return;
+  box.innerHTML = `<span style="color:#98a2b3">카카오에서 연락처 확인 중…</span>`;
+  places.keywordSearch(p.name, (data, status) => {
+    const hit = status === kakao.maps.services.Status.OK && data.find(d => alike(core(d.place_name), core(p.name)));
+    if (!hit) { box.innerHTML = `<span style="color:#98a2b3">등록된 연락처를 찾지 못했습니다</span>`; return; }
+    box.innerHTML = (hit.phone ? `<a href="tel:${esc(hit.phone)}" style="color:var(--brand);font-weight:600;text-decoration:none">전화 ${esc(hit.phone)}</a> · ` : "") +
+      `<a target="_blank" rel="noopener" href="${esc(hit.place_url)}" style="color:var(--brand);font-weight:600;text-decoration:none">카카오맵 상세 보기</a>
+       <span style="color:#98a2b3"> (카카오 제공)</span>`;
+  }, {location: new kakao.maps.LatLng(p.lat, p.lng), radius: 300, size: 5, sort: kakao.maps.services.SortBy.DISTANCE});
+}
+function openPop(p) {
+  if (popup) popup.setMap(null);
+  const el = document.createElement("div"); el.className = "pop";
+  el.innerHTML = `<span class="x">×</span><b>${esc(p.name)}</b><div style="margin:4px 0 2px -6px">${tags(p)}</div>
+    <div class="meta">${esc(p.addr)}</div>${extra(p)}<div class="live"></div>${links(p)}`;
+  el.querySelector(".x").onclick = () => popup.setMap(null);
+  popup = new kakao.maps.CustomOverlay({position: new kakao.maps.LatLng(p.lat, p.lng), content: el, yAnchor: 1, zIndex: 10, clickable: true});
+  popup.setMap(map);
+  liveLookup(p, el.querySelector(".live"));
+}
+function inView(b, p) {
+  const sw = b.getSouthWest(), ne = b.getNorthEast();
+  return p.lat >= sw.getLat() && p.lat <= ne.getLat() && p.lng >= sw.getLng() && p.lng <= ne.getLng();
+}
+function draw() {
+  const b = map.getBounds(), cc = map.getCenter(), c = me || {lat: cc.getLat(), lng: cc.getLng()};
+  const words = $("q").value.trim().split(/\s+/).filter(Boolean);
+  let hit = all.filter(p => on.has(p.kind) && p.lat &&
+    (words.length ? words.every(w => p.name.includes(w) || p.addr.includes(w) || p.label.includes(w)) : inView(b, p)));
+  // 병원이 미용·호텔도 같이 하는 경우처럼 한 가게가 여러 종류에 걸리면 한 번만 보여 준다
+  const seen = new Set();
+  hit = hit.filter(p => { if (!p.gid) return true; if (seen.has(p.gid)) return false; seen.add(p.gid); return true; });
+  hit.forEach(p => p.d = dist(c.lat, c.lng, p.lat, p.lng));
+  hit.sort((x,y) => x.d - y.d);
+  const total = hit.length; shown = hit.slice(0, MAX);
+  overlays.forEach(o => o.setMap(null)); overlays = []; byId.clear();
+  for (const p of shown) {
+    const el = document.createElement("div"); el.className = "dot"; el.style.background = KINDS[p.kind].c; el.title = p.name;
+    el.onclick = () => openPop(p);
+    const o = new kakao.maps.CustomOverlay({position: new kakao.maps.LatLng(p.lat, p.lng), content: el, zIndex: 1, clickable: true});
+    o.setMap(map); overlays.push(o); byId.set(p.id, p);
+  }
+  $("status").textContent =
+    (words.length ? `검색 결과 ${total.toLocaleString()}곳` : `이 화면 안 ${total.toLocaleString()}곳`) +
+    (total > MAX ? ` · 가까운 ${MAX}곳만 표시 (지도를 확대하면 더 보입니다)` : "") + (me ? " · 내 위치 기준 거리순" : " · 지도 중심 기준 거리순");
+  $("list").innerHTML = shown.map(p =>
+    `<div class="item" data-id="${p.id}"><b>${esc(p.name)}</b>${tags(p)}
+     <div class="meta">${fmt(p.d)} · ${esc(p.addr)}</div>${extra(p)}${links(p)}</div>`).join("") ||
+    `<div class="item" style="cursor:default"><div class="meta">조건에 맞는 곳이 없습니다. 지도를 옮기거나 종류를 더 켜 보세요.</div></div>`;
+}
+function start() {
+  map = new kakao.maps.Map($("map"), {center: new kakao.maps.LatLng(APP.start.lat, APP.start.lng), level: 5});
+  map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
+  places = new kakao.maps.services.Places();
+  kakao.maps.event.addListener(map, "idle", () => { if (!$("q").value.trim()) draw(); });
+  $("list").onclick = e => {
+    if (e.target.closest("a")) return;
+    const it = e.target.closest(".item"), p = it && byId.get(it.dataset.id); if (!p) return;
+    if (map.getLevel() > 3) map.setLevel(3);
+    map.panTo(new kakao.maps.LatLng(p.lat, p.lng)); openPop(p);
+  };
+  let t; $("q").oninput = () => { clearTimeout(t); t = setTimeout(() => {
+    draw();
+    if ($("q").value.trim() && shown.length) {
+      const bb = new kakao.maps.LatLngBounds();
+      shown.slice(0, 50).forEach(p => bb.extend(new kakao.maps.LatLng(p.lat, p.lng)));
+      map.setBounds(bb); draw();
+    }
+  }, 250); };
+  $("near").onclick = () => {
+    if (!navigator.geolocation) return alert("이 기기에서는 위치를 쓸 수 없습니다.");
+    navigator.geolocation.getCurrentPosition(pos => {
+      me = {lat: pos.coords.latitude, lng: pos.coords.longitude};
+      const ll = new kakao.maps.LatLng(me.lat, me.lng);
+      if (meMark) meMark.setMap(null);
+      const el = document.createElement("div"); el.className = "me"; el.title = "내 위치";
+      meMark = new kakao.maps.CustomOverlay({position: ll, content: el, zIndex: 5}); meMark.setMap(map);
+      map.setLevel(4); map.setCenter(ll);
+    }, () => alert("위치 권한이 꺼져 있습니다. 지도를 직접 옮겨서 보실 수 있습니다."));
+  };
+  fetch("data/summary.json").then(r => r.json()).then(async s => {
+    COUNTS = s["지도에_실린_수"]; chips();
+    await Promise.all([...on].map(load)); draw();
+  }).catch(() => $("status").textContent = "데이터를 불러오지 못했습니다. 수집기를 먼저 돌려 주세요.");
+}
+const sdk = document.createElement("script");
+sdk.src = "https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&libraries=services&appkey=" + APP.kakaoJsKey;
+sdk.onload = () => kakao.maps.load(start);
+sdk.onerror = () => $("status").textContent = "카카오 지도를 불러오지 못했습니다. 카카오 콘솔에 이 주소가 등록돼 있는지 확인해 주세요.";
+document.head.appendChild(sdk);
+</script>
+</body>
+</html>

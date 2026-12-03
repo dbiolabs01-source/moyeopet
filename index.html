@@ -49,12 +49,12 @@
   .hello p { margin:2px 0 0; font-size:14px; color:#7a6a5c; }
   #hq { width:100%; margin:16px 0 6px; padding:14px 16px; border:2px solid #ffd9c2; border-radius:16px; font-size:15px; background:#fff; outline:none; }
   #hq:focus { border-color:#ff6b3d; }
-  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:14px; }
+  .grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:14px; }
   .tile { position:relative; border:0; padding:10px 4px 12px; border-radius:22px; cursor:pointer; font:inherit; color:var(--ink);
           box-shadow:0 3px 0 rgba(0,0,0,.07); transition:transform .12s; -webkit-tap-highlight-color:transparent; }
   .tile:hover { transform:translateY(-3px) rotate(-1.5deg); } .tile:active { transform:scale(.95); }
   .tile svg { width:78%; max-width:104px; display:block; margin:0 auto; }
-  .tile b { display:block; font-size:15px; letter-spacing:-.3px; margin-top:2px; }
+  .tile b { display:block; white-space:nowrap; font-size:15px; letter-spacing:-.3px; margin-top:2px; }
   .tile small { display:block; font-size:11px; color:#8a7b6e; margin-top:1px; min-height:14px; }
   .tile .soon { position:absolute; top:8px; right:8px; font-size:10px; background:#fff; color:#ff6b3d; border-radius:999px; padding:2px 7px; font-weight:700; }
   .hfoot { margin-top:22px; font-size:12px; color:#a39587; text-align:center; line-height:1.6; }
@@ -105,41 +105,74 @@ const dist = (a,b,c,d) => { const R=6371000, p=Math.PI/180, x=(d-b)*p*Math.cos((
 const fmt = m => m < 1000 ? Math.round(m/10)*10 + "m" : (m/1000).toFixed(1) + "km";
 
 
-// ---- 첫 화면 캐릭터 (모여펫 자체 그림)
-const EAR = {
-  dog:(d)=>`<ellipse cx="23" cy="50" rx="9" ry="17" fill="${d}" transform="rotate(14 23 50)"/><ellipse cx="77" cy="50" rx="9" ry="17" fill="${d}" transform="rotate(-14 77 50)"/>`,
-  cat:(d)=>`<path d="M25 44 L27 18 L46 33Z" fill="${d}"/><path d="M75 44 L73 18 L54 33Z" fill="${d}"/><path d="M30 37 L31 25 L40 32Z" fill="#ffc9d4"/><path d="M70 37 L69 25 L60 32Z" fill="#ffc9d4"/>`,
-  bun:(d)=>`<ellipse cx="38" cy="22" rx="7" ry="19" fill="${d}"/><ellipse cx="62" cy="22" rx="7" ry="19" fill="${d}"/><ellipse cx="38" cy="23" rx="3" ry="13" fill="#ffc9d4"/><ellipse cx="62" cy="23" rx="3" ry="13" fill="#ffc9d4"/>`,
-  bear:(d)=>`<circle cx="28" cy="33" r="10" fill="${d}"/><circle cx="72" cy="33" r="10" fill="${d}"/><circle cx="28" cy="33" r="5" fill="#ffc9d4"/><circle cx="72" cy="33" r="5" fill="#ffc9d4"/>`
+// ---- 첫 화면 캐릭터 (모여펫 자체 그림: 포메·시바·먼치킨·말티즈·코기)
+const BREED = {
+  pom:   {fur:"#f8b566", dark:"#e7954a", light:"#fff2d9"},
+  shiba: {fur:"#eda653", dark:"#d68632", light:"#fff5e3"},
+  corgi: {fur:"#f4a95c", dark:"#dc8a3d", light:"#ffffff"},
+  malt:  {fur:"#ffffff", dark:"#f0e8df", light:"#ffffff"},
+  munch: {fur:"#d3d7e0", dark:"#aeb4c2", light:"#ffffff", iris:"#6ec1ff", cat:1},
+  cream: {fur:"#ffdca6", dark:"#f2b562", light:"#fff8ec", iris:"#8fd16a", cat:1},
+  black: {fur:"#4b4b58", dark:"#34343e", light:"#f4f4f6", iris:"#ffd24d", cat:1}
 };
-function pet(kind, fur, dark, o = {}) {
-  const eyes = o.sleep
-    ? `<path d="M34 55 q5 4 10 0 M56 55 q5 4 10 0" stroke="#3b2b2b" stroke-width="2.4" fill="none" stroke-linecap="round"/>`
-    : o.shades
-    ? `<rect x="30" y="48" width="17" height="11" rx="5" fill="#2b2b3a"/><rect x="53" y="48" width="17" height="11" rx="5" fill="#2b2b3a"/><path d="M47 52h6" stroke="#2b2b3a" stroke-width="2.4"/>`
-    : `<circle cx="39" cy="54" r="3.6" fill="#3b2b2b"/><circle cx="61" cy="54" r="3.6" fill="#3b2b2b"/><circle cx="40.2" cy="52.8" r="1.2" fill="#fff"/><circle cx="62.2" cy="52.8" r="1.2" fill="#fff"/>`;
-  return `<svg viewBox="0 0 100 100" aria-hidden="true">${o.back||""}${EAR[kind](dark)}
-    <circle cx="50" cy="57" r="29" fill="${fur}"/><ellipse cx="50" cy="66" rx="12" ry="9" fill="#fff"/>
-    <ellipse cx="50" cy="61.5" rx="3.6" ry="2.6" fill="#3b2b2b"/>
-    <path d="M50 64 q-4 6 -8 2 M50 64 q4 6 8 2" stroke="#3b2b2b" stroke-width="1.8" fill="none" stroke-linecap="round"/>
-    ${eyes}<circle cx="31" cy="64" r="4.5" fill="#ff9aa8" opacity=".55"/><circle cx="69" cy="64" r="4.5" fill="#ff9aa8" opacity=".55"/>${o.front||""}</svg>`;
+const EYE = (x,y,r,iris) => (iris ? `<circle cx="${x}" cy="${y}" r="${r+1.4}" fill="${iris}"/>` : "") +
+  `<circle cx="${x}" cy="${y}" r="${r}" fill="#2e2222"/><circle cx="${x-r*.33}" cy="${y-r*.36}" r="${r*.36}" fill="#fff"/><circle cx="${x+r*.36}" cy="${y+r*.36}" r="${r*.17}" fill="#fff"/>`;
+function pet(breed, o = {}) {
+  const c = BREED[breed], F = c.fur, D = c.dark, L = c.light, kind = c.cat ? "cat" : breed;
+  const tri = (pts, fill) => `<path d="${pts}" fill="${fill}" stroke="${fill}" stroke-width="3" stroke-linejoin="round"/>`;
+  const mane = (col, R, r, n) => Array.from({length:n}, (_,i) => { const t = i/n*Math.PI*2;
+    return `<circle cx="${(50+Math.cos(t)*R).toFixed(1)}" cy="${(46+Math.sin(t)*R*.9).toFixed(1)}" r="${r}" fill="${col}"/>`; }).join("");
+  const tail = {
+    pom:`<circle cx="73" cy="76" r="11" fill="${F}"/><circle cx="76" cy="73" r="6" fill="${L}"/>`,
+    shiba:`<path d="M66 86 q16 -1 12 -15 q-3 -8 -10 -3" stroke="${F}" stroke-width="7.5" fill="none" stroke-linecap="round"/><path d="M74 71 q-2 -3 -5 -1" stroke="${L}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+    corgi:"", malt:`<circle cx="70" cy="79" r="8" fill="${F}"/>`,
+    cat:`<path d="M64 90 q20 3 17 -16" stroke="${D}" stroke-width="5.5" fill="none" stroke-linecap="round"/>`
+  }[kind];
+  const ears = {
+    pom: tri("M31 27 L34 13 L45 22Z", D) + tri("M69 27 L66 13 L55 22Z", D) + mane(F, 24, 10, 14),
+    shiba: tri("M26 33 L28 10 L46 24Z", F) + tri("M74 33 L72 10 L54 24Z", F) + tri("M31 29 L32 18 L41 25Z", L) + tri("M69 29 L68 18 L59 25Z", L),
+    corgi: tri("M25 32 L21 5 L45 22Z", F) + tri("M75 32 L79 5 L55 22Z", F) + tri("M29 27 L27 13 L40 23Z", "#ffc9d4") + tri("M71 27 L73 13 L60 23Z", "#ffc9d4"),
+    malt: `<ellipse cx="23" cy="50" rx="9" ry="17" fill="${D}" transform="rotate(10 23 50)"/><ellipse cx="77" cy="50" rx="9" ry="17" fill="${D}" transform="rotate(-10 77 50)"/>` + mane(F, 23, 9, 12),
+    cat: tri("M24 35 L24 9 L46 24Z", F) + tri("M76 35 L76 9 L54 24Z", F) + tri("M29 30 L29 17 L40 25Z", "#ffc9d4") + tri("M71 30 L71 17 L60 25Z", "#ffc9d4")
+  }[kind];
+  const mark = {
+    pom:`<ellipse cx="50" cy="52" rx="17" ry="14" fill="${L}"/>`,
+    shiba:`<ellipse cx="36" cy="55" rx="13" ry="11" fill="${L}"/><ellipse cx="64" cy="55" rx="13" ry="11" fill="${L}"/><ellipse cx="50" cy="57" rx="12" ry="10" fill="${L}"/><circle cx="38" cy="35.5" r="3" fill="${L}"/><circle cx="62" cy="35.5" r="3" fill="${L}"/>`,
+    corgi:`<ellipse cx="50" cy="38" rx="5" ry="15" fill="${L}"/><ellipse cx="50" cy="57" rx="15" ry="11" fill="${L}"/>`,
+    malt:"",
+    cat:`<path d="M44 23v7M50 22v8M56 23v7" stroke="${D}" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="50" cy="56" rx="10" ry="7" fill="${L}"/><path d="M22 52h9M22 57l9-1.500M78 52h-9M78 57l-9-1.500" stroke="${D}" stroke-width="1.200" stroke-linecap="round"/>`
+  }[kind];
+  const R = c.cat ? 6.2 : 5.4;
+  const eyes = o.sleep ? `<path d="M32 47 q6 5 12 0 M56 47 q6 5 12 0" stroke="#2e2222" stroke-width="2.600" fill="none" stroke-linecap="round"/>`
+    : o.shades ? `<rect x="28" y="40" width="19" height="12" rx="5.500" fill="#2b2b3a"/><rect x="53" y="40" width="19" height="12" rx="5.500" fill="#2b2b3a"/><path d="M47 44h6" stroke="#2b2b3a" stroke-width="2.600"/>`
+    : EYE(38, 46, R, c.iris) + EYE(62, 46, R, c.iris);
+  const nose = c.cat ? `<path d="M47.500 52.500h5l-2.500 3z" fill="#ff8fa3" stroke="#ff8fa3" stroke-width="1" stroke-linejoin="round"/>` : `<ellipse cx="50" cy="53.500" rx="3.400" ry="2.400" fill="#2e2222"/>`;
+  const tongue = (!c.cat && !o.sleep) ? `<path d="M47.400 58.300 q2.600 6 5.200 0z" fill="#ff8fa3"/>` : "";
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">${o.back||""}${tail}
+    <ellipse cx="33" cy="93" rx="6" ry="4" fill="${D}"/><ellipse cx="67" cy="93" rx="6" ry="4" fill="${D}"/>
+    <ellipse cx="50" cy="82" rx="17" ry="12.500" fill="${F}"/><ellipse cx="50" cy="84" rx="9.500" ry="8.500" fill="${L}"/>
+    <rect x="38.500" y="87" width="9" height="10.500" rx="4.500" fill="${L}" stroke="${D}" stroke-width=".8"/><rect x="52.500" y="87" width="9" height="10.500" rx="4.500" fill="${L}" stroke="${D}" stroke-width=".8"/>
+    ${ears}<ellipse cx="50" cy="46" rx="29" ry="26" fill="${F}"/>${mark}
+    ${tongue}${nose}<path d="M50 56 q-4 5 -8 1.500 M50 56 q4 5 8 1.500" stroke="#2e2222" stroke-width="1.800" fill="none" stroke-linecap="round"/>
+    ${eyes}<circle cx="27.500" cy="55" r="4.600" fill="#ff8fa3" opacity=".5"/><circle cx="72.500" cy="55" r="4.600" fill="#ff8fa3" opacity=".5"/>
+    ${o.hat ? `<g transform="translate(0 -9)">${o.hat}</g>` : ""}${o.front||""}</svg>`;
 }
 const TILES = [
-  {n:"병원", k:["hospital"], bg:"#ffe1e1", svg:pet("dog","#fff6ea","#e9b98a",{front:`<path d="M32 33 q18 -14 36 0 l-2 8 q-16 -8 -32 0z" fill="#fff" stroke="#f3b6b6" stroke-width="1.5"/><path d="M50 27v9M45.5 31.5h9" stroke="#e5484d" stroke-width="3.2" stroke-linecap="round"/>`})},
-  {n:"미용", k:["grooming"], bg:"#ffe0f1", svg:pet("bear","#fffdf8","#f4e6d4",{front:`<circle cx="50" cy="29" r="11" fill="#fffdf8"/><path d="M50 22 l-11 -6 v12z M50 22 l11 -6 v12z" fill="#ff7eb6"/><circle cx="50" cy="22" r="3" fill="#e93d82"/><path d="M82 30l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#ffc53d"/>`})},
-  {n:"호텔·유치원", k:["boarding"], bg:"#ece2ff", svg:pet("dog","#ffe9c9","#c98f58",{sleep:1,front:`<path d="M28 38 q22 -30 44 0z" fill="#8e4ec6"/><circle cx="74" cy="24" r="5" fill="#fff"/><rect x="26" y="36" width="48" height="6" rx="3" fill="#fff"/><text x="80" y="46" font-size="11" font-weight="700" fill="#8e4ec6">z</text><text x="87" y="37" font-size="8" font-weight="700" fill="#8e4ec6">z</text>`})},
-  {n:"용품", k:["shop"], bg:"#fff0c9", svg:pet("dog","#f7d9a8","#b9813f",{front:`<g transform="rotate(-12 50 82)"><rect x="34" y="78" width="32" height="8" rx="4" fill="#fff" stroke="#e0d2bd"/><circle cx="33" cy="78" r="4.5" fill="#fff" stroke="#e0d2bd"/><circle cx="33" cy="86" r="4.5" fill="#fff" stroke="#e0d2bd"/><circle cx="67" cy="78" r="4.5" fill="#fff" stroke="#e0d2bd"/><circle cx="67" cy="86" r="4.5" fill="#fff" stroke="#e0d2bd"/></g>`})},
-  {n:"펫택시", k:["transport"], bg:"#dfeaff", svg:pet("cat","#ffd89a","#f2a54a",{back:`<rect x="12" y="68" width="76" height="24" rx="11" fill="#ffc53d"/><circle cx="28" cy="92" r="7" fill="#3b2b2b"/><circle cx="72" cy="92" r="7" fill="#3b2b2b"/>`,front:`<rect x="12" y="80" width="76" height="12" rx="6" fill="#ffc53d"/><rect x="38" y="82" width="24" height="8" rx="2" fill="#3b2b2b"/><text x="50" y="88.6" font-size="6.5" font-weight="700" fill="#ffc53d" text-anchor="middle">TAXI</text><circle cx="28" cy="93" r="6" fill="#3b2b2b"/><circle cx="72" cy="93" r="6" fill="#3b2b2b"/>`})},
-  {n:"애견펜션", k:["stay"], bg:"#d9f1ff", svg:pet("bun","#ffffff","#f1e9e2",{back:`<path d="M6 56 L50 12 L94 56z" fill="#ff8f6b" opacity=".0"/>`,front:`<path d="M18 92 v-14 l14 -11 l14 11 v14z" fill="#fff" stroke="#0090ff" stroke-width="2" transform="translate(52 0) scale(.62) translate(30 52)"/><path d="M66 84 l13 -10 l13 10" fill="none" stroke="#ff6b3d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="69" y="84" width="20" height="12" fill="#fff" stroke="#0090ff" stroke-width="1.6"/><rect x="76" y="88" width="6" height="8" fill="#0090ff"/>`})},
-  {n:"장례", k:["cremation"], bg:"#eceaf2", svg:pet("dog","#ffffff","#e3e0ec",{sleep:1,front:`<ellipse cx="50" cy="21" rx="15" ry="4.5" fill="none" stroke="#ffc53d" stroke-width="3"/><path d="M14 30l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z M86 40l1.3 3 3 1.3-3 1.3-1.3 3-1.3-3-3-1.3 3-1.3z" fill="#b9b3d6"/>`})},
-  {n:"보험", k:null, bg:"#dcf5ea", svg:pet("cat","#d9dde6","#aab1c2",{front:`<path d="M72 68 l12 -4 l12 4 v9 q0 10 -12 15 q-12 -5 -12 -15z" fill="#30a46c" transform="translate(-6 0)"/><path d="M78 80 q-4 -5 0 -7 q3 -1 4 2 q1 -3 4 -2 q4 2 0 7 l-4 4z" fill="#fff" transform="translate(-4 0)"/>`})},
-  {n:"약국", k:["pharmacy"], bg:"#d6f5ef", svg:pet("bear","#e7c7a0","#b88a5a",{front:`<g transform="rotate(-28 76 82)"><rect x="60" y="75" width="32" height="14" rx="7" fill="#fff" stroke="#12a594" stroke-width="1.6"/><path d="M76 75 h9 a7 7 0 0 1 0 14 h-9z" fill="#12a594"/></g>`})},
-  {n:"동반 카페", k:["cafe"], bg:"#f6e7d8", svg:pet("cat","#fff6ea","#e7cfae",{front:`<path d="M62 74 h24 v8 q0 10 -12 10 q-12 0 -12 -10z" fill="#fff" stroke="#ad7f58" stroke-width="1.8"/><path d="M86 77 q8 0 8 5 q0 5 -8 5" fill="none" stroke="#ad7f58" stroke-width="1.8"/><path d="M69 70 q-3 -4 0 -7 M77 70 q-3 -4 0 -7" stroke="#ad7f58" stroke-width="1.6" fill="none" stroke-linecap="round"/>`})},
-  {n:"놀이·전시", k:["exhibition"], bg:"#ffe6d3", svg:pet("bun","#fff1f5","#ffd6e0",{back:`<path d="M84 44 q-6 20 -4 44" stroke="#c9b8a8" stroke-width="1.4" fill="none"/>`,front:`<ellipse cx="85" cy="30" rx="11" ry="13" fill="#f76b15"/><path d="M82 43h6l-3 4z" fill="#f76b15"/><ellipse cx="81" cy="25" rx="3" ry="4" fill="#fff" opacity=".5"/>`})},
-  {n:"여행", k:["tour"], bg:"#ddf3e4", svg:pet("dog","#ffe9c9","#c98f58",{shades:1,front:`<ellipse cx="50" cy="35" rx="34" ry="7" fill="#ffd66b"/><path d="M30 35 q20 -28 40 0z" fill="#ffd66b"/><path d="M31 33 q19 -6 38 0" stroke="#30a46c" stroke-width="3.5" fill="none"/>`})},
-  {n:"문화시설", k:["culture"], bg:"#e4f4dc", svg:pet("cat","#3f3f4a","#2b2b33",{front:`<ellipse cx="50" cy="31" rx="22" ry="9" fill="#e5484d"/><circle cx="50" cy="21" r="3" fill="#e5484d"/><ellipse cx="80" cy="82" rx="14" ry="10" fill="#f3dcbf" stroke="#c9a77c"/><circle cx="74" cy="80" r="2.6" fill="#e5484d"/><circle cx="81" cy="77" r="2.6" fill="#3e63dd"/><circle cx="87" cy="82" r="2.6" fill="#ffc53d"/>`})},
-  {n:"커뮤니티", k:null, bg:"#fff2c2", svg:pet("bear","#ffd89a","#e9a94f",{front:`<path d="M62 12 h28 a6 6 0 0 1 6 6 v12 a6 6 0 0 1 -6 6 h-14 l-8 7 v-7 h-6 a6 6 0 0 1 -6 -6 v-12 a6 6 0 0 1 6 -6z" fill="#fff" stroke="#ffb224" stroke-width="1.8" transform="translate(4 -2) scale(.82)"/><path d="M71 21 q-3 -4 0 -6 q2.5 -1 3.5 1.5 q1 -2.5 3.5 -1.5 q3 2 0 6 l-3.5 3.5z" fill="#ff6b3d" transform="translate(2 -3)"/>`})},
-  {n:"내 주변", k:"near", bg:"#ffd9c9", svg:pet("dog","#ffffff","#ff9f7a",{front:`<path d="M80 60 a12 12 0 0 1 12 12 q0 9 -12 22 q-12 -13 -12 -22 a12 12 0 0 1 12 -12z" fill="#ff6b3d"/><circle cx="80" cy="72" r="4.5" fill="#fff"/>`})}
+  {n:"병원", k:["hospital"], bg:"#ffe1e1", svg:pet("shiba",{hat:`<path d="M32 33 q18 -14 36 0 l-2 8 q-16 -8 -32 0z" fill="#fff" stroke="#f3b6b6" stroke-width="1.500"/><path d="M50 27v9M45.500 31.500h9" stroke="#e5484d" stroke-width="3.200" stroke-linecap="round"/>`})},
+  {n:"미용", k:["grooming"], bg:"#ffe0f1", svg:pet("pom",{hat:`<path d="M50 27 l-12 -7 v14z M50 27 l12 -7 v14z" fill="#ff7eb6"/><circle cx="50" cy="27" r="3.400" fill="#e93d82"/>`,front:`<path d="M86 24l2 5 5 2-5 2-2 5-2-5-5-2 5-2z M14 62l1.500 3.500 3.500 1.500-3.500 1.500-1.500 3.500-1.500-3.500-3.500-1.500 3.500-1.500z" fill="#ffc53d"/>`})},
+  {n:"호텔·유치원", k:["boarding"], bg:"#ece2ff", svg:pet("cream",{sleep:1,hat:`<path d="M28 38 q22 -30 44 0z" fill="#8e4ec6"/><circle cx="74" cy="24" r="5" fill="#fff"/><rect x="26" y="36" width="48" height="6" rx="3" fill="#fff"/>`,front:`<text x="82" y="36" font-size="11" font-weight="700" fill="#8e4ec6">z</text><text x="89" y="27" font-size="8" font-weight="700" fill="#8e4ec6">z</text>`})},
+  {n:"용품", k:["shop"], bg:"#fff0c9", svg:pet("corgi",{front:`<g transform="translate(0 -17) rotate(-8 50 82)"><rect x="35" y="78" width="30" height="7" rx="3.500" fill="#fff" stroke="#d9c9b0"/><circle cx="34" cy="78" r="4.200" fill="#fff" stroke="#d9c9b0"/><circle cx="34" cy="85" r="4.200" fill="#fff" stroke="#d9c9b0"/><circle cx="66" cy="78" r="4.200" fill="#fff" stroke="#d9c9b0"/><circle cx="66" cy="85" r="4.200" fill="#fff" stroke="#d9c9b0"/><rect x="36" y="79" width="28" height="5" fill="#fff"/></g>`})},
+  {n:"펫택시", k:["transport"], bg:"#dfeaff", svg:pet("shiba",{front:`<rect x="10" y="72" width="80" height="22" rx="11" fill="#ffc53d"/><rect x="37" y="77" width="26" height="9" rx="2.500" fill="#2e2222"/><text x="50" y="84.300" font-size="7" font-weight="700" fill="#ffc53d" text-anchor="middle">TAXI</text><circle cx="27" cy="94" r="6" fill="#2e2222"/><circle cx="73" cy="94" r="6" fill="#2e2222"/><circle cx="27" cy="94" r="2.200" fill="#fff"/><circle cx="73" cy="94" r="2.200" fill="#fff"/>`})},
+  {n:"애견펜션", k:["stay"], bg:"#d9f1ff", svg:pet("malt",{front:`<rect x="69" y="82" width="22" height="14" fill="#fff" stroke="#0090ff" stroke-width="1.600"/><path d="M65 83 l15 -11 l15 11" fill="none" stroke="#ff6b3d" stroke-width="3.200" stroke-linecap="round" stroke-linejoin="round"/><rect x="77" y="87" width="6" height="9" fill="#0090ff"/>`})},
+  {n:"장례", k:["cremation"], bg:"#eceaf2", svg:pet("malt",{sleep:1,hat:`<ellipse cx="50" cy="19" rx="15" ry="4.500" fill="none" stroke="#ffc53d" stroke-width="3"/>`,front:`<path d="M12 30l1.600 4 4 1.600-4 1.600-1.600 4-1.600-4-4-1.600 4-1.600z M88 28l1.300 3 3 1.300-3 1.300-1.300 3-1.300-3-3-1.300 3-1.300z" fill="#b9b3d6"/>`})},
+  {n:"보험", k:null, bg:"#dcf5ea", svg:pet("munch",{front:`<path d="M68 68 l12 -4 l12 4 v9 q0 10 -12 15 q-12 -5 -12 -15z" fill="#30a46c"/><path d="M76 80 q-4 -5 0 -7 q3 -1 4 2 q1 -3 4 -2 q4 2 0 7 l-4 4z" fill="#fff"/>`})},
+  {n:"약국", k:["pharmacy"], bg:"#d6f5ef", svg:pet("pom",{front:`<g transform="rotate(-28 78 82)"><rect x="62" y="75" width="32" height="14" rx="7" fill="#fff" stroke="#12a594" stroke-width="1.600"/><path d="M78 75 h9 a7 7 0 0 1 0 14 h-9z" fill="#12a594"/></g>`})},
+  {n:"동반 카페", k:["cafe"], bg:"#f6e7d8", svg:pet("munch",{front:`<path d="M64 76 h24 v8 q0 10 -12 10 q-12 0 -12 -10z" fill="#fff" stroke="#ad7f58" stroke-width="1.800"/><path d="M88 79 q8 0 8 5 q0 5 -8 5" fill="none" stroke="#ad7f58" stroke-width="1.800"/><path d="M71 72 q-3 -4 0 -7 M79 72 q-3 -4 0 -7" stroke="#ad7f58" stroke-width="1.600" fill="none" stroke-linecap="round"/>`})},
+  {n:"놀이·전시", k:["exhibition"], bg:"#ffe6d3", svg:pet("corgi",{back:`<path d="M88 34 q-7 24 -18 46" stroke="#c9b8a8" stroke-width="1.400" fill="none"/>`,front:`<ellipse cx="89" cy="20" rx="10" ry="12" fill="#f76b15"/><path d="M86 32h6l-3 4z" fill="#f76b15"/><ellipse cx="85.500" cy="15.500" rx="2.800" ry="3.800" fill="#fff" opacity=".5"/>`})},
+  {n:"여행", k:["tour"], bg:"#ddf3e4", svg:pet("shiba",{shades:1,hat:`<ellipse cx="50" cy="35" rx="35" ry="7" fill="#ffd66b"/><path d="M30 35 q20 -28 40 0z" fill="#ffd66b"/><path d="M31 33 q19 -6 38 0" stroke="#30a46c" stroke-width="3.500" fill="none"/>`})},
+  {n:"문화시설", k:["culture"], bg:"#e4f4dc", svg:pet("black",{hat:`<ellipse cx="50" cy="32" rx="22" ry="9" fill="#e5484d"/><circle cx="50" cy="22" r="3" fill="#e5484d"/>`,front:`<ellipse cx="80" cy="84" rx="14" ry="10" fill="#f3dcbf" stroke="#c9a77c"/><circle cx="74" cy="82" r="2.600" fill="#e5484d"/><circle cx="81" cy="79" r="2.600" fill="#3e63dd"/><circle cx="87" cy="84" r="2.600" fill="#ffc53d"/>`})},
+  {n:"커뮤니티", k:null, bg:"#fff2c2", svg:pet("cream",{front:`<g transform="translate(58 -2) scale(.9)"><path d="M8 4 h28 a6 6 0 0 1 6 6 v10 a6 6 0 0 1 -6 6 h-18 l-8 7 v-7 h-2 a6 6 0 0 1 -6 -6 v-10 a6 6 0 0 1 6 -6z" fill="#fff" stroke="#ffb224" stroke-width="1.800"/><path d="M22 20 q-6 -6 -1 -9 q3 -1 4 2 q1 -3 4 -2 q5 3 -1 9 l-3 3z" fill="#ff6b3d"/></g>`})},
+  {n:"내 주변", k:"near", bg:"#ffd9c9", svg:pet("pom",{front:`<path d="M82 60 a12 12 0 0 1 12 12 q0 9 -12 22 q-12 -13 -12 -22 a12 12 0 0 1 12 -12z" fill="#ff6b3d"/><circle cx="82" cy="72" r="4.500" fill="#fff"/>`})}
 ];
 const toast = m => { const t = $("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 1800); };
 async function enter(kinds) {
@@ -149,7 +182,7 @@ async function enter(kinds) {
 }
 function home() {
   $("hbrand").textContent = APP.name;
-  $("mascot").outerHTML = pet("dog","#ffffff","#ff9f7a");
+  $("mascot").outerHTML = pet("pom");
   const g = $("grid");
   TILES.forEach(t => {
     const b = document.createElement("button"); b.className = "tile"; b.style.background = t.bg;

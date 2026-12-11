@@ -2,7 +2,7 @@
 같은 건물 주소(없으면 같은 좌표)에 있고 상호가 같은 가게로 보일 때만 묶는다.
 묶음은 두 곳에 쓴다: 지도·목록에서 한 번만 보이기(gid·also)와, 후기·사장님 정보를 한 번호로 모으기(ids, 맨 앞이 대표 번호).
 다른 가게를 묶으면 후기와 사장님 권한이 섞이므로 애매하면 묶지 않는다."""
-import re, collections, glob, json, os
+import re, collections, datetime, glob, json, os
 
 GENERIC = ["주식회사", "(주)", "㈜", "유한회사", "동물메디컬센터", "동물의료센터", "동물의료원", "동물병원", "동물약국", "약국",
            "반려동물", "애견", "애묘", "미용실", "미용", "호텔", "유치원", "놀이터", "살롱", "그루밍", "스파", "카페", "샵", "펫", "24시", "점"]
@@ -39,6 +39,8 @@ def similar(a, b):
 def same(p, q, a, b):
     """같은 가게인가 (a, b 는 core 를 거친 상호).
     - 동물약국은 약사가 여는 약국이라 같은 건물 동물병원·미용실과 이름이 닮아도 다른 가게다. 약국끼리도 이름이 똑같을 때만.
+    - 문화정보원 장소(박물관·공원·마트 등)는 캠퍼스·단지 하나가 같은 주소를 써서('충북대학교박물관'과 '충북대학교 동물병원',
+      '롯데마트 안성점'과 '롯데마트 안성점 쿨펫') 이름이 똑같을 때만.
     - 그 밖에는 핵심이 같거나, 세 글자 이상인 핵심 뒤에 지점·업종 이름만 붙은 경우(스마트 → 스마트강동암사).
       '강남'(동물병원)과 '강남백화'(애견백화점)처럼 짧은 동네 이름만 겹치거나, '롯데마트영통'과 '다이소롯데마트영통'처럼
       앞에 다른 말이 붙은 것은 다른 가게로 본다 (2026-12-11 실제 자료 5만 8천 곳으로 비교해 고른 기준)."""
@@ -47,7 +49,7 @@ def same(p, q, a, b):
         return False
     if a == b:
         return True
-    if ph:
+    if ph or p["id"].startswith("cul-") or q["id"].startswith("cul-"):
         return False
     s, l = (a, b) if len(a) <= len(b) else (b, a)
     return len(s) >= 3 and l.startswith(s)
@@ -59,11 +61,18 @@ def rank(pid):
     k = pid.split("-")[0]
     return (LASTING.index(k) if k in LASTING else 4 if k == "cul" else 3, pid)
 
+REG = "groups.json"   # data/ 안의 묶음 기록 (가게 자료 파일이 아니다)
+
 def previous(data_dir):
-    """지난번 화면 자료의 묶음 번호(ids). 허가 하나가 사라져도 그 번호로 쓴 후기·사장님 정보를 잃지 않게 이어받는다."""
+    """지난 묶음 번호 기록: [(ids, 마지막으로 본 날)]. 허가 하나가 사라지거나 가게가 며칠 빠져도
+    그 번호로 쓴 후기·사장님 정보를 잃지 않게 이어받는다. 기록 파일이 없으면(처음) 지난 화면 자료에서 읽는다."""
+    try:
+        return [(g[1:], g[0]) for g in json.load(open(os.path.join(data_dir, REG), encoding="utf-8"))["묶음"]]
+    except (OSError, ValueError, KeyError, TypeError, IndexError):
+        pass
     seen = set()
     for f in glob.glob(os.path.join(data_dir, "*.json")):
-        if f.endswith("summary.json"):
+        if f.endswith("summary.json") or f.endswith(REG):
             continue
         try:
             rows = json.load(open(f, encoding="utf-8"))
@@ -72,7 +81,18 @@ def previous(data_dir):
         for p in rows:
             if len(p.get("ids") or []) >= 2:
                 seen.add(tuple(p["ids"]))
-    return [list(t) for t in sorted(seen)]
+    return [(list(t), None) for t in sorted(seen)]
+
+def remember(places, prev, today, keep_days=365):
+    """다음번에 이어받을 묶음 기록: 오늘 묶음 + 오늘 하나도 안 보인 지난 묶음(휴업·좌표 빠짐·일부만 받은 날).
+    안 보인 묶음은 keep_days 동안 기억했다가, 가게가 돌아오면 같은 대표 번호로 다시 묶는다. [마지막으로 본 날, 대표 번호, ...]"""
+    cur = {p["id"] for p in places if p.get("lat")}
+    out = [[today, *t] for t in sorted({tuple(p["ids"]) for p in places if p.get("ids")})]
+    limit = (datetime.date.fromisoformat(today) - datetime.timedelta(days=keep_days)).isoformat()
+    for ids, seen in prev:
+        if not any(i in cur for i in ids) and (seen or today) >= limit:
+            out.append([seen or today, *ids])
+    return out
 
 def link(places, prev=()):
     buckets = collections.defaultdict(list)

@@ -434,15 +434,6 @@ async function loadReviews(p) {
   };
 }
 
-// 같은 가게 후기는 30일에 한 번(서버 규칙과 같음): 다 쓰고 사진까지 올린 뒤에야 막히지 않게 미리 본다
-async function wroteLately(p, u) {
-  const since = new Date(Date.now() - 30 * 864e5).toISOString();
-  const { data } = await MP.sb.from("reviews").select("id").eq("user_id", u.user.id).eq("store_id", MP.sid(p)).gte("created_at", since).limit(1);
-  if (!data || !data.length) return false;   // 못 물어봤으면 서버가 다시 막는다
-  toast("이 가게 후기는 한 달에 한 번 쓸 수 있어요. 앞서 쓴 후기를 지우면 다시 쓸 수 있어요.");
-  return true;
-}
-
 function reviewForm(p) {
   let star = 5, files = [];
   const LK = "mp-rv-" + p.id;   // 회원 기능 전 시험판은 후기를 이 기기에만 저장했다 → 올릴 수 있게 불러온다
@@ -453,9 +444,7 @@ function reviewForm(p) {
     if (!MP.sb) return toast("지금은 후기를 쓸 수 없어요. 잠시 뒤에 다시 시도해 주세요");
     const u = (await MP.current()) || (await MP.login("후기를 쓰려면 로그인해 주세요. 처음이면 가입은 10초면 돼요."));
     if (!u || curStore !== p.id) return;
-    homeAuth();
-    if (await wroteLately(p, u) || curStore !== p.id) return;
-    $("rvwrite").hidden = true; $("rvform").hidden = false; $("rvtext").focus();
+    homeAuth(); $("rvwrite").hidden = true; $("rvform").hidden = false; $("rvtext").focus();
     if (old && old.t && !$("rvtext").value) { $("rvtext").value = old.t; setStar(Math.min(5, Math.max(1, +old.s || 5)));
       toast("이 기기에만 저장돼 있던 후기를 불러왔어요. 올리면 모두가 볼 수 있어요"); }
   };
@@ -465,13 +454,14 @@ function reviewForm(p) {
   $("rvprev").onclick = e => { const b = e.target.closest("button"); if (b) { files.splice(+b.dataset.i, 1); prev(); } };
   $("rvprice").oninput = e => { const n = e.target.value.replace(/[^0-9]/g, "").slice(0, 8); e.target.value = n ? Number(n).toLocaleString() : ""; };
   $("rvsend").onclick = async () => {
+    const btn = $("rvsend"); if (btn.disabled) return;
     const body = $("rvtext").value.trim(); if (body.length < 5) return toast("다섯 글자 이상 적어 주세요");
-    const u = await MP.current(); if (!u) return toast("다시 로그인해 주세요");
-    if (await wroteLately(p, u)) return;
-    const n = $("rvprice").value.replace(/[^0-9]/g, ""), price = n ? Math.min(+n, 10000000) : null;
-    const btn = $("rvsend"); btn.disabled = true; btn.textContent = files.length ? "사진 올리는 중…" : "올리는 중…";
+    btn.disabled = true;   // 빨리 두 번 눌러도 한 번만 올라가게, 기다리기 전에 잠근다
     const photos = [];
     try {
+      const u = await MP.current(); if (!u) return toast("다시 로그인해 주세요");
+      const n = $("rvprice").value.replace(/[^0-9]/g, ""), price = n ? Math.min(+n, 10000000) : null;
+      btn.textContent = files.length ? "사진 올리는 중…" : "올리는 중…";
       for (const f of files) photos.push(await MP.upload(f, "reviews/" + u.user.id));
       const { error } = await MP.sb.from("reviews").insert({ store_id: MP.sid(p), store_kind: p.kind, store_name: (p.name || p.label).slice(0, 80),
         rating: star, body, service: $("rvsvc").value.trim() || null, price, photos });
@@ -486,8 +476,7 @@ function reviewForm(p) {
     } catch (e) {
       if (photos.length) MP.sb.storage.from("photos").remove(photos);
       toast(MP.say(e));
-    }
-    btn.disabled = false; btn.textContent = "후기 올리기";
+    } finally { btn.disabled = false; btn.textContent = "후기 올리기"; }   // 다른 가게로 옮긴 뒤에도 버튼이 잠긴 채 남지 않게
   };
 }
 

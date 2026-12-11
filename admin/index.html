@@ -120,7 +120,9 @@ async function boot() {
   const m = location.hash.match(/^#claim=([a-z]+)\/(.+)$/);
   if (m) {
     history.replaceState(null, "", location.pathname);
+    const g = gen;
     const s = await findStore(m[1], decodeURIComponent(m[2]));
+    if (g !== gen) return;   // 가게 목록을 받는 사이 다른 탭을 눌렀으면 그 화면을 덮지 않는다
     if (s) return claimOrEdit(s);
     toast("가게를 찾지 못했어요. 가게 찾기에서 찾아 주세요");
   }
@@ -289,7 +291,10 @@ async function editor(s, key = MP.sid(s)) {
     if (!fs.length) return toast("사진은 10장까지예요");
     for (const f of fs) {
       toast("사진 올리는 중…");
-      try { photos.push(await MP.upload(f, "stores/" + key)); drawPh(); } catch (err) { toast(MP.say(err)); return; }
+      let path;
+      try { path = await MP.upload(f, "stores/" + key); } catch (err) { if (g === gen) toast(MP.say(err)); return; }
+      if (g !== gen) { MP.sb.storage.from("photos").remove([path]); return; }   // 올리는 사이 다른 화면으로 옮겼으면 저장되지 않을 사진은 지운다
+      photos.push(path); drawPh();
     }
     toast("사진을 올렸어요. '저장하기'를 눌러야 손님에게 보여요");
   };

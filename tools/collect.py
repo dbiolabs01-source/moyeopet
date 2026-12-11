@@ -196,7 +196,7 @@ def old_rows(pick):
     """원본이 없을 때(처음 돌리는 서버에서 한 종류만 실패한 경우 등) 지금 화면에 실린 자료를 그대로 다시 쓴다."""
     out = []
     for f in sorted(glob.glob(os.path.join(ROOT, "data", "*.json"))):
-        if f.endswith("summary.json"):
+        if f.endswith("summary.json") or f.endswith("groups.json"):   # 요약·묶음 기록은 가게 자료가 아니다
             continue
         for p in json.load(open(f, encoding="utf-8")):
             if pick(p["id"]):
@@ -209,7 +209,7 @@ def old_rows(pick):
 def build():
     """data/raw 의 원본만으로 화면용 데이터를 다시 만든다 (다시 받지 않음)."""
     import enrich, link
-    prev = link.previous(os.path.join(ROOT, "data"))   # 지난번 묶음 번호 (덮어쓰기 전에 읽는다)
+    prev = link.previous(os.path.join(ROOT, "data"))   # 지난 묶음 기록 [(ids, 마지막으로 본 날)] (덮어쓰기 전에 읽는다)
     places = []
     for kind in MOIS:
         raw = load_raw(kind)
@@ -230,7 +230,7 @@ def build():
         places += old_rows(lambda i: i.startswith("cul-"))
         cul = []
     stat = enrich.enrich(places, cul)
-    groups = link.link(places, prev)
+    groups = link.link(places, [ids for ids, _ in prev])
     for p in places:  # 화면에서 안 쓰는 칸은 뺀다
         p.pop("opened", None); p.pop("src", None)
     json.dump(places, open(os.path.join(RAW, "places.json"), "w", encoding="utf-8"),
@@ -244,8 +244,11 @@ def build():
         json.dump(rows, open(os.path.join(web, kind + ".json"), "w", encoding="utf-8"),
                   ensure_ascii=False, separators=(",", ":"))
     kst = time.gmtime(time.time() + 9 * 3600)   # 어디서 돌든 한국 시간으로 적는다
+    reg = link.remember(places, prev, time.strftime("%Y-%m-%d", kst))
+    json.dump({"설명": "가게 묶음 번호 기록. [마지막으로 본 날, 대표 번호, 같은 가게의 다른 번호...]. 자료에서 며칠 빠진 묶음도 1년 동안 기억해 후기·사장님 정보가 끊기지 않게 한다(tools/link.py).",
+               "묶음": reg}, open(os.path.join(web, link.REG), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     summary = {"만든시각": time.strftime("%Y-%m-%d %H:%M", kst), "합계": len(places), "지도에_실린_수": counts,
-               "겸업묶음": groups, "보강": dict(stat)}
+               "겸업묶음": groups, "묶음기록": len(reg), "보강": dict(stat)}
     json.dump(summary, open(os.path.join(web, "summary.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(json.dumps(summary, ensure_ascii=False, indent=1))
 

@@ -1,6 +1,6 @@
 # 가게 묶음(link.py) 시험. 하나라도 틀리면 끝 코드 1 — 매일 갱신(GitHub Actions)이 자료를 만들기 전에 돌린다.
 # 돌리기: python3 -B tools/test_link.py
-import copy, json, os, sys, tempfile
+import copy, itertools, json, os, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import link
 
@@ -152,7 +152,7 @@ M3 = [P("hospital-73", "hospital", "마루동물병원"), P("grooming-73", "groo
 ps, r1 = day(M3, [], "2026-12-11")
 y1 = {p["id"]: p["name"] for p in M3}
 ps, reg = day([P("boarding-73", "boarding", "바다호텔")], back(r1), "2026-12-12", before=y1)
-ok(ids_of(ps, "boarding-73") is None and reg["갈라진_묶음"] == [["2026-12-11", "hospital-73", "boarding-73", "grooming-73", ["hospital-73", "grooming-73"], {"boarding-73": "마루호텔"}]],
+ok(ids_of(ps, "boarding-73") is None and reg["갈라진_묶음"] == [["2026-12-12", "hospital-73", "boarding-73", "grooming-73", ["hospital-73", "grooming-73"], {"boarding-73": "마루호텔"}]],
    "42 팔려 이름이 바뀐 기록만 남고 나머지가 빠진 날은 빠진 번호를 그 가게에 안 붙임")
 ps, reg = day([P("boarding-73", "boarding", "바다호텔")], back(reg), "2026-12-13", before={"boarding-73": "바다호텔"})
 ok(ids_of(ps, "boarding-73") is None and len(reg["갈라진_묶음"]) == 1, "43 다음 날도 그 가게 하나만 남아 있으면 아물지 않음(새 이름이 그대로여도)")
@@ -168,7 +168,7 @@ ps, reg = day([P("hospital-75", "hospital", "다솜동물병원"), P("grooming-7
 ps, reg = day([P("grooming-75", "grooming", "다솜")], back(reg), "2026-12-12", before={"hospital-75": "다솜동물병원", "grooming-75": "다솜"})
 ok(ids_of(ps, "grooming-75") == ["hospital-75", "grooming-75"], "47 병원이 문을 닫으면 남은 미용실 하나에 병원 번호를 별칭으로(이름 그대로)")
 ps, reg = day([P("grooming-75", "grooming", "깜빡")], back(reg), "2026-12-13", before={"grooming-75": "다솜"})
-ok(ids_of(ps, "grooming-75") is None and reg["갈라진_묶음"] == [["2026-12-12", "hospital-75", "grooming-75", ["hospital-75"], {"grooming-75": "다솜"}]],
+ok(ids_of(ps, "grooming-75") is None and reg["갈라진_묶음"] == [["2026-12-13", "hospital-75", "grooming-75", ["hospital-75"], {"grooming-75": "다솜"}]],
    "48 그 미용실 이름이 하루 바뀌면 그날은 병원 번호를 안 붙이고 바뀌기 전 상호를 적어 둠")
 ps, reg = day([P("grooming-75", "grooming", "다솜")], back(reg), "2026-12-14", before={"grooming-75": "깜빡"})
 ok(ids_of(ps, "grooming-75") == ["hospital-75", "grooming-75"] and nr(reg) == R([["2026-12-14", "hospital-75", "grooming-75"]]),
@@ -235,7 +235,7 @@ ok(ids_of(ps, "grooming-85") is None and reg["상호"] == {"hospital-85": "마�
 ps, reg = walk([([P("hospital-85", "hospital", "마루동물병원"), P("grooming-85", "grooming", "마루")], "2026-12-11"),
                 ([P("grooming-85", "grooming", "마루")], "2026-12-12"), ([P("grooming-85", "grooming", "바다미용", lat=None)], "2026-12-13"),
                 ([P("grooming-85", "grooming", "바다미용")], "2026-12-14")])
-ok(ids_of(ps, "grooming-85") is None and reg["갈라진_묶음"] == [["2026-12-12", "hospital-85", "grooming-85", ["hospital-85"], {"grooming-85": "마루"}]],
+ok(ids_of(ps, "grooming-85") is None and reg["갈라진_묶음"] == [["2026-12-14", "hospital-85", "grooming-85", ["hospital-85"], {"grooming-85": "마루"}]],
    "63 좌표 없이 남은 날 새 이름으로 바뀌어도 알아보고, 지도에 돌아와도 병원 번호를 안 붙임")
 ps, reg = walk([([P("hospital-86", "hospital", "다래동물병원"), P("grooming-86", "grooming", "다래"), P("boarding-86", "boarding", "다래호텔")], "2026-12-11"),
                 ([P("grooming-86", "grooming", "다래"), P("boarding-86", "boarding", "다래호텔", lat=None)], "2026-12-12"),
@@ -409,8 +409,14 @@ both = link.remember(ps, prev, "2026-12-12", keep_days=30, split={}, names=seen1
 ps1 = [P("grooming-111", "grooming", "대학로멍멍살롱")]
 link.link(ps1, prev, split={}, before=seen1)
 one = link.remember(ps1, prev, "2026-12-12", keep_days=30, split={}, names=seen1)["갈라진_묶음"]
-ok(ids_of(ps, "grooming-111") is None and both and both[0][0] == "2026-12-12" and one == [],
-   "113 떼어 둔 두 기록이 다 있는 동안은 갈라진 줄의 날을 새로 적어 오래돼도 안 잊고, 한쪽이 없으면 날을 그대로 둬 때가 되면 잊음")
+ps2 = [P("hospital-111", "hospital", "대학로동물병원")]
+link.link(ps2, prev, split={}, before=seen1)
+old = link.remember(ps2, prev, "2026-12-12", keep_days=30, split={}, names=seen1)["갈라진_묶음"]
+ps3 = [P("boarding-111", "boarding", "바다호텔", addr=B)]
+link.link(ps3, prev, split={}, before=seen1)
+gone = link.remember(ps3, prev, "2026-12-12", keep_days=30, split={}, names=seen1)["갈라진_묶음"]
+ok(ids_of(ps, "grooming-111") is None and all(r and r[0][0] == "2026-12-12" for r in (both, one, old)) and gone == [],
+   "113 떼어 둔 짝 가운데 한쪽이라도 있는 동안은(둘 다, 팔린 쪽만, 옛 짝만) 갈라진 줄의 날을 새로 적어 오래돼도 안 잊고, 둘 다 없으면 날을 그대로 둬 때가 되면 잊음")
 
 W9 = [P("hospital-112", "hospital", "대학로동물병원"), P("grooming-112", "grooming", "대학로동물병원")]
 SOLD9, X9 = P("grooming-112", "grooming", "대학로멍멍살롱"), P("boarding-112", "boarding", "대학로펫호텔")
@@ -516,6 +522,66 @@ F20, S20 = P("grooming-130", "grooming", "별빛애견미용"), P("boarding-130"
 ps, reg = walk([(W20, "2026-12-11"), ([W20[0], F20, S20], "2026-12-12"), ([W20[0], W20[1], S20], "2026-12-13"), ([W20[0], S20], "2026-12-14")])
 ok(ids_of(ps, "hospital-130") == ["hospital-130", "grooming-130"] and "grooming-130" not in (ids_of(ps, "boarding-130") or []),
    "130 하루 이름이 깜빡였다 옛 상호로 돌아온 미용실이 문 닫으면 그 번호는 옛 병원이 받음(같은 날 팔린 호텔은 못 받음)")
+
+# 1년 넘게 쉬었다 돌아와도(12-12 9차 품질 검증: 팔린 쪽이 쉬는 동안의 날 새로 적기를 시험이 안 지켰고, 옛 짝이 1년 넘게 빠지면 잊고 다시 묶었다)
+W21 = [P("hospital-131", "hospital", "구름빛동물병원"), P("grooming-131", "grooming", "구름빛애견미용")]
+S21 = P("grooming-131", "grooming", "구름빛나라애견미용")
+ps, reg = walk([(W21, "2026-12-11"), ([W21[0], S21], "2026-12-12"), ([W21[0]], "2026-12-13"), ([W21[0]], "2027-06-01"),
+                ([W21[0]], "2027-12-01"), ([W21[0]], "2027-12-20"), ([W21[0], S21], "2027-12-21")])
+ok(ids_of(ps, "grooming-131") is None and ids_of(ps, "hospital-131") is None and len(reg["갈라진_묶음"]) == 1,
+   "131 병원이 열린 채 팔린 미용실이 1년 넘게 쉬었다 돌아와도 옛 병원 번호를 안 읽음(병원이 있는 동안 떼어 둔 줄의 날을 새로 적음)")
+ps, reg = walk([(W21, "2026-12-11"), ([W21[0], S21], "2026-12-12"), ([S21], "2026-12-13"), ([S21], "2027-06-01"),
+                ([S21], "2027-12-01"), ([S21], "2027-12-14"), ([W21[0], S21], "2027-12-15")])
+ok(ids_of(ps, "grooming-131") is None and ids_of(ps, "hospital-131") is None and len(reg["갈라진_묶음"]) == 1,
+   "132 옛 병원이 1년 넘게 쉬었다 옛 상호로 돌아와도 팔린 미용실과 안 묶음(팔린 쪽이 있는 동안에도 날을 새로 적음)")
+# 떼어 둔 양쪽과 앞부분만 다 닮은 기록(12-12 9차 품질 검증: 자료 순서에 따라 앞에 온 쪽에 붙었다)
+W23 = [P("hospital-133", "hospital", "구름빛동물병원"), P("grooming-133", "grooming", "구름빛애견미용")]
+D23 = [W23[0], P("grooming-133", "grooming", "구름빛나라애견미용"), P("exhibition-133", "exhibition", "구름빛나카페")]
+seen = set()
+for o in itertools.permutations(range(3)):
+    ps, reg = walk([(W23, "2026-12-11"), ([D23[i] for i in o], "2026-12-12")])
+    seen.add(tuple(str(ids_of(ps, i)) for i in ("hospital-133", "grooming-133", "exhibition-133")))
+ok(seen == {("None", "None", "None")}, "133 팔린 미용실과 옛 병원 양쪽과 앞부분만 닮은 새 카페는 어느 쪽에도 안 넣음(자료 순서가 어떻든 같음)")
+ps, reg = walk([(W23, "2026-12-11"), (D23, "2026-12-12"), ([D23[1], D23[2]], "2026-12-13")])
+ok(ids_of(ps, "exhibition-133") == ["grooming-133", "exhibition-133"] and "hospital-133" not in ids_of(ps, "grooming-133"),
+   "134 옛 병원이 문 닫아 한쪽만 남으면 카페는 그쪽과 묶임(병원 번호는 안 붙음: 시험 115와 같은 길)")
+# 가게째 팔린 기록 둘(새 상호가 '종합'만 다름)은 옛 병원과 떼어 두되 서로는 묶음(12-12 10차 변이 S4: 애매함 판단에서 제 묶음과 부딪는 쪽을 빼지 않으면 둘을 갈라 놓았다)
+W25 = [P("hospital-135", "hospital", "구름빛동물병원"), P("grooming-135", "grooming", "구름빛애견미용"), P("boarding-135", "boarding", "구름빛펫호텔")]
+ps, reg = walk([(W25, "2026-12-11"), ([W25[0], P("grooming-135", "grooming", "구름빛나라애견미용"), P("boarding-135", "boarding", "구름빛나라종합펫호텔")], "2026-12-12")])
+ok(ids_of(ps, "hospital-135") is None and sorted(ids_of(ps, "grooming-135") or []) == ["boarding-135", "grooming-135"],
+   "135 병원만 두고 미용실·호텔이 한 주인에게 팔리면(새 상호가 '종합'만 다름) 둘은 묶고 병원과는 뗌")
+# 떼어 둔 양쪽과 핵심이 다 같은 새 기록(12-12 10차: 핵심이 같은 잇기는 번호 순서로 앞선 쪽에 붙였다)
+W26 = [P("hospital-136", "hospital", "구름빛동물병원"), P("grooming-136", "grooming", "구름빛나라애견미용")]
+D26 = [W26[0], P("grooming-136", "grooming", "구름빛애견미용"), P("boarding-136", "boarding", "구름빛펫호텔")]
+seen = set()
+for o in itertools.permutations(range(3)):
+    ps, reg = walk([(W26, "2026-12-11"), ([D26[i] for i in o], "2026-12-12")])
+    seen.add(tuple(str(ids_of(ps, i)) for i in ("hospital-136", "grooming-136", "boarding-136")))
+ok(seen == {("None", "None", "None")}, "136 팔린 미용실이 옛 병원과 핵심이 같은 이름이 되고 같은 핵심의 새 호텔이 생기면 호텔은 어느 쪽에도 안 넣음(자료 순서가 어떻든 같음)")
+# 떼어 둔 두 기록을 다른 열쇠(주소·좌표)로 잇는 새 기록 둘(12-12 10차 변이 S1·S2: 잇기 순서를 자료 순서에 맡기면 결과가 갈렸다)
+A3 = "서울특별시 강남구 테헤란로 3"
+def ring(b0, b1, a1, c1, tag):
+    d1 = [P(f"hospital-{tag}", "hospital", "구름빛동물병원", lat=37.5002), P(f"grooming-{tag}", "grooming", b0, lat=37.5001)]
+    d2 = [d1[0], P(f"grooming-{tag}", "grooming", b1, lat=37.5001), P(f"boarding-{tag}", "boarding", a1, lat=37.5001, addr=A3),
+          P(f"exhibition-{tag}", "exhibition", c1, lat=37.5002, addr=A3)]
+    got = set()
+    for o in itertools.permutations(range(4)):
+        ps, reg = walk([(d1, "2026-12-11"), ([d2[i] for i in o], "2026-12-12")])
+        got.add(tuple(str(ids_of(ps, f"{k}-{tag}")) for k in ("hospital", "grooming", "boarding", "exhibition")))
+    return got
+r = ring("구름빛나라애견미용", "구름빛애견미용", "구름빛펫호텔", "구름빛애견카페", 137)
+ok(len(r) == 1 and "hospital-137" not in next(iter(r))[1],
+   "137 핵심이 같은 새 기록 둘이 팔린 미용실과 옛 병원을 다른 열쇠로 잇는 고리여도 자료 순서와 상관없이 결과가 하나(병원과 미용실은 안 묶음)")
+r = ring("구름빛애견미용", "구름빛나라애견미용", "구름빛나펫호텔", "구름빛나다애견카페", 138)
+ok(len(r) == 1 and "hospital-138" not in next(iter(r))[1],
+   "138 앞부분만 닮은 새 기록 둘이 같은 고리를 이어도 자료 순서와 상관없이 결과가 하나")
+# 떼어 둔 줄의 번호가 오늘 자료엔 없고 다른 묶음의 별칭으로만 남은 동안(12-12 10차 변이 V7b: 그 동안 날을 새로 적지 않으면 1년 뒤 잊었다)
+H29, G29, B29 = P("hospital-139", "hospital", "구름빛동물병원"), P("grooming-139", "grooming", "구름빛애견미용"), P("boarding-139", "boarding", "구름빛펫호텔")
+G29s, D29 = P("grooming-139", "grooming", "구름빛나라애견미용"), P("exhibition-139", "exhibition", "구름빛애견카페")
+ps, reg = walk([([H29, G29, B29], "2026-12-11"), ([G29s, B29], "2026-12-12"), ([B29, D29], "2026-12-13"), ([D29], "2026-12-14"),
+                ([D29], "2027-06-01"), ([D29], "2027-12-01"), ([D29], "2027-12-20"), ([G29s, D29], "2027-12-21")])
+ok(not {"hospital-139", "boarding-139"} & set(ids_of(ps, "grooming-139") or []) and len(reg["갈라진_묶음"]) == 1,
+   "139 팔린 미용실이 1년 넘게 쉬는 동안 옛 번호가 다른 묶음의 별칭으로만 남아도 떼어 둔 줄을 잊지 않음(돌아와도 옛 병원·호텔 번호는 안 읽음)")
 
 # 기록 파일이 없거나 깨졌을 때
 with tempfile.TemporaryDirectory() as d:

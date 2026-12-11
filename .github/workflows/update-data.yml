@@ -42,6 +42,10 @@ jobs:
           key: raw-${{ github.run_id }}
           restore-keys: raw-
 
+      - name: 가게 묶음 시험 (틀리면 자료를 만들지 않고 멈춘다)
+        if: steps.key.outputs.ok == '1'
+        run: python -B tools/test_link.py
+
       - name: 공공데이터 받아 화면 자료 만들기
         if: steps.key.outputs.ok == '1'
         env:

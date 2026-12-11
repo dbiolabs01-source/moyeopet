@@ -234,15 +234,16 @@ function claimForm(s, status) {
     if (biz.length !== 10) return toast("사업자등록번호 10자리를 적어 주세요");
     if (ct.replace(/[^0-9]/g, "").length < 9 || ct.length > 20) return toast("전화번호를 다시 확인해 주세요");
     const row = { store_id: MP.sid(s), store_kind: s.kind, store_name: (s.name || "").slice(0, 80), biz_no: biz, contact: ct, memo: $("#mm").value.trim() || null };
-    $("#send").disabled = true;
+    const g = gen, btn = $("#send"); btn.disabled = true;
     let { error } = await MP.sb.from("store_claims").insert(row);
     if (error && error.code === "23505") {   // 반려됐던 신청은 지우고 다시 넣는다
       await MP.sb.from("store_claims").delete().eq("store_id", row.store_id).eq("user_id", me.user.id).neq("status", "approved");
       ({ error } = await MP.sb.from("store_claims").insert(row));
     }
-    $("#send").disabled = false;
+    btn.disabled = false;
     if (error) return toast(MP.say(error));
-    toast("신청했어요. 승인되면 내 가게에서 바로 고칠 수 있어요"); go("mine");
+    toast("신청했어요. 승인되면 내 가게에서 바로 고칠 수 있어요");
+    if (g === gen) go("mine");   // 기다리는 사이 다른 화면으로 옮겼으면 끌고 가지 않는다(알림은 보여 준다)
   };
 }
 
@@ -316,9 +317,9 @@ async function editor(s, key = MP.sid(s)) {
     const row = { store_id: key, intro: $("#fi").value.trim() || null, hours: $("#fh").value.trim() || null, closed: $("#fc").value.trim() || null,
       addr: $("#fa").value.trim() || null, kakao: kakao || null, homepage: web || null, prices: pr, photos };
     if (me.admin) row.hidden = $("#fhid").checked;
-    $("#save").disabled = true;
+    const saveBtn = $("#save"); saveBtn.disabled = true;
     const { error } = await MP.sb.from("store_info").upsert(row, { onConflict: "store_id" });
-    $("#save").disabled = false;
+    saveBtn.disabled = false;   // 기다리는 사이 화면을 옮겼어도 멈추지 않고 뺀 사진 지우기까지 마친다
     if (error) return toast(MP.say(error));
     const gone = saved.filter(p => !photos.includes(p) && p.startsWith("stores/" + key + "/"));   // 이 가게 폴더 사진만 지운다
     if (gone.length) MP.sb.storage.from("photos").remove(gone);
@@ -334,13 +335,14 @@ function find() {
     <div class="kinds" id="fk">${Object.entries(KINDS).map(([k, n]) => `<button data-k="${k}" class="${k === fkind ? "on" : ""}">${n}</button>`).join("")}</div>
     <input class="in" id="fq" type="search" placeholder="가게 이름이나 동네 (예: 역삼 해피)">
     <div id="fl"><p class="sub pad">업종을 고르고 가게 이름을 적어 주세요.</p></div>`;
-  let t, seq = 0;
+  let t, seq = 0; const g = gen;
   const run = async () => {
+    if (g !== gen) return;   // 다른 화면으로 옮긴 뒤 늦게 도는 검색(입력 기다림)은 하지 않는다
     const words = $("#fq").value.trim().split(/\s+/).filter(Boolean), my = ++seq;
     if (!words.length) return ($("#fl").innerHTML = `<p class="sub pad">업종을 고르고 가게 이름을 적어 주세요.</p>`);
     $("#fl").innerHTML = `<p class="sub pad">찾는 중…</p>`;
-    let d; try { d = await kindData(fkind); } catch (e) { return ($("#fl").innerHTML = `<p class="sub pad">목록을 불러오지 못했어요.</p>`); }
-    if (my !== seq) return;
+    let d; try { d = await kindData(fkind); } catch (e) { if (my === seq && g === gen) $("#fl").innerHTML = `<p class="sub pad">목록을 불러오지 못했어요.</p>`; return; }
+    if (my !== seq || g !== gen) return;   // 기다리는 사이 다시 찾았거나 다른 화면으로 옮겼으면 그리지 않는다
     const hit = d.filter(p => words.every(w => p.name.includes(w) || p.addr.includes(w))).slice(0, 40);
     $("#fl").innerHTML = hit.length ? hit.map((p, i) => `<button class="card pick" data-i="${i}"><b>${esc(p.name)}</b><div class="sub">${esc(MP.addrText(p))}${p.tel ? " · " + esc(p.tel) : ""}</div></button>`).join("")
         + (hit.length === 40 ? `<p class="sub pad">40곳까지만 보여요. 동네 이름을 더 적어 보세요.</p>` : "")
@@ -375,12 +377,14 @@ function newStore() {
       <label>사업자등록번호 (숫자 10자리)<input id="nb" inputmode="numeric" maxlength="12" placeholder="000-00-00000" autocomplete="off"></label>
       <label>연락받을 전화번호<input id="nc" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000"></label>
       <button class="btn main big" id="nsend">올리기 신청</button></section>`;
-  let pos = null;
+  let pos = null; const g = gen;   // 주소 찾기·올리기를 기다리는 사이 다른 화면으로 옮겼는지 본다
   $("#nfind").onclick = async () => {
     const q = $("#na").value.trim(); if (q.length < 4) return toast("주소를 적어 주세요");
     $("#nres").textContent = "주소 찾는 중…";
-    try { await kakaoReady(); } catch (e) { return ($("#nres").textContent = "지도 서비스를 불러오지 못했어요. 잠시 뒤에 다시 눌러 주세요."); }
+    try { await kakaoReady(); } catch (e) { if (g === gen) $("#nres").textContent = "지도 서비스를 불러오지 못했어요. 잠시 뒤에 다시 눌러 주세요."; return; }
+    if (g !== gen) return;
     new kakao.maps.services.Geocoder().addressSearch(q, (r, st) => {
+      if (g !== gen) return;
       if (st !== kakao.maps.services.Status.OK || !r.length) { pos = null; return ($("#nres").textContent = "주소를 찾지 못했어요. 도로명 주소로 다시 적어 주세요."); }
       const a = r[0]; pos = { lat: +a.y, lng: +a.x, addr: ((a.road_address && a.road_address.address_name) || a.address_name).slice(0, 200) };
       $("#na").value = pos.addr; $("#nres").textContent = "✓ 찾았어요: " + pos.addr;
@@ -395,13 +399,14 @@ function newStore() {
     if (biz.length !== 10) return toast("사업자등록번호 10자리를 적어 주세요");
     if (ct.replace(/[^0-9]/g, "").length < 9 || ct.length > 20) return toast("연락받을 전화번호를 확인해 주세요");
     const kind = $("#nk").value;
-    $("#nsend").disabled = true;
+    const btn = $("#nsend"); btn.disabled = true;
     const { data, error } = await MP.sb.from("new_stores").insert({ kind, name, addr: pos.addr, tel: tel || null, lat: pos.lat, lng: pos.lng }).select("id").single();
-    if (error) { $("#nsend").disabled = false; return toast(MP.say(error)); }
+    if (error) { btn.disabled = false; return toast(MP.say(error)); }
     const { error: e2 } = await MP.sb.from("store_claims").insert({ store_id: "new-" + data.id, store_kind: kind, store_name: name.slice(0, 80), biz_no: biz, contact: ct, memo: "목록에 없는 새 가게" });
-    $("#nsend").disabled = false;
+    btn.disabled = false;
     if (e2) { await MP.sb.from("new_stores").delete().eq("id", data.id); return toast(MP.say(e2)); }
-    toast("올렸어요. 모여펫에서 확인하면 손님 화면에 보여요"); go("mine");
+    toast("올렸어요. 모여펫에서 확인하면 손님 화면에 보여요");
+    if (g === gen) go("mine");   // 기다리는 사이 다른 화면으로 옮겼으면 끌고 가지 않는다
   };
 }
 

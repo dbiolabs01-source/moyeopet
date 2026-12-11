@@ -245,10 +245,17 @@ def build():
                   ensure_ascii=False, separators=(",", ":"))
     kst = time.gmtime(time.time() + 9 * 3600)   # 어디서 돌든 한국 시간으로 적는다
     reg = link.remember(places, prev, time.strftime("%Y-%m-%d", kst))
-    json.dump({"설명": "가게 묶음 번호 기록. [마지막으로 본 날, 대표 번호, 같은 가게의 다른 번호...]. 자료에서 며칠 빠진 묶음도 1년 동안 기억해 후기·사장님 정보가 끊기지 않게 한다(tools/link.py).",
-               "묶음": reg}, open(os.path.join(web, link.REG), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    tmp = os.path.join(web, link.REG + ".tmp")   # 쓰다 끊겨도 어제 기록이 남게, 다 쓴 뒤에 바꿔 넣는다
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump({"설명": "가게 묶음 번호 기록(tools/link.py). 줄마다 [마지막으로 본 날, 대표 번호, 같은 가게의 다른 번호...], 최근 것부터. "
+                           "오늘 묶음과, 자료에서 빠졌거나 잠깐 갈라진 지난 묶음(1년 동안 기억)을 함께 적어 후기·사장님 정보가 끊기지 않게 한다. "
+                           "지난 묶음 줄은 오늘 묶음과 번호가 겹칠 수 있다.",
+                   "묶음": reg}, fh, ensure_ascii=False, separators=(",", ":"))
+    os.replace(tmp, os.path.join(web, link.REG))
+    now = {tuple(p["ids"]) for p in places if p.get("ids")}
     summary = {"만든시각": time.strftime("%Y-%m-%d %H:%M", kst), "합계": len(places), "지도에_실린_수": counts,
-               "겸업묶음": groups, "묶음기록": len(reg), "보강": dict(stat)}
+               "겸업묶음": groups, "묶음": len({tuple(p["ids"]) for p in places if p.get("ids") and p.get("lat")}),
+               "지난_묶음_기억": len(reg) - len(now), "보강": dict(stat)}
     json.dump(summary, open(os.path.join(web, "summary.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(json.dumps(summary, ensure_ascii=False, indent=1))
 

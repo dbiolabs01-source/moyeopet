@@ -436,6 +436,7 @@ async function loadReviews(p) {
 
 function reviewForm(p) {
   let star = 5, files = [];
+  const form = $("rvform");   // 가게 화면은 열 때마다 새로 그린다: 같은 가게를 다시 열었는지 이걸로 안다
   const LK = "mp-rv-" + p.id;   // 회원 기능 전 시험판은 후기를 이 기기에만 저장했다 → 올릴 수 있게 불러온다
   const old = (() => { try { return JSON.parse(localStorage.getItem(LK) || "[]")[0] || null; } catch (e) { return null; } })();
   const setStar = n => { star = n; $("rvstars").querySelectorAll("button").forEach(x => x.classList.toggle("on", +x.dataset.n <= star)); };
@@ -470,7 +471,7 @@ function reviewForm(p) {
       if (old && body === old.t) try { const L = JSON.parse(localStorage.getItem(LK) || "[]"); L.shift();
         L.length ? localStorage.setItem(LK, JSON.stringify(L)) : localStorage.removeItem(LK); } catch (e) { /* 지우지 못해도 다음에 다시 불러올 뿐 */ }
       toast("후기를 올렸어요. 고마워요!");
-      if (curStore !== p.id) return;   // 올리는 사이 다른 가게로 옮겼으면 그 화면은 건드리지 않는다
+      if (curStore !== p.id || $("rvform") !== form) return;   // 올리는 사이 다른 가게로 옮겼거나 같은 가게를 다시 열었으면 새 화면은 건드리지 않는다
       files = []; prev(); $("rvtext").value = ""; $("rvsvc").value = ""; $("rvprice").value = "";
       $("rvform").hidden = true; $("rvwrite").hidden = false; loadReviews(p);
     } catch (e) {

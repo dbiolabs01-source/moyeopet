@@ -300,7 +300,7 @@ ok(respell("해피동물병원", "해피애견미용", "해피독") is None, "87
 ok(respell("푸피동물병원", "푸피", "푸피봉팔애견미용") is None, "88 옛 상호가 새 상호 안에 통째로 들어 있어도 핵심이 세 글자 미만이면 바뀐 것으로 봄")
 ok(respell("더원메디동물병원", "더원메디센타", "더원메디센터") == HG, "89 센타↔센터 표기만 바뀌면 병원 번호 그대로")
 ok(respell("테오동물병원", "테오애견미용", "테오종합애견미용") == HG, "90 '종합'만 붙어도 그대로")
-ok(respell("다온동물병원", "다온", "다온지점") == HG, "91 '지점'만 붙어도 그대로")
+ok(respell("다온동물병원", "다온", "다온지점") is None, "91 '지점'은 지명에 섞여('명지점') 목록에서 뺌: '지점'이 붙으면 바뀐 것으로 봄(번호를 잃는 쪽, 8차)")
 ps, reg = walk([([P("hospital-100", "hospital", "푸피동물병원"), P("grooming-100", "grooming", "푸피"), P("boarding-100", "boarding", "푸피호텔")], "2026-12-11"),
                 ([P("grooming-100", "grooming", "푸피"), P("boarding-100", "boarding", "푸피호텔")], "2026-12-12"),
                 ([P("grooming-100", "grooming", "푸피봉팔애견미용"), P("boarding-100", "boarding", "푸피호텔")], "2026-12-13")])
@@ -346,6 +346,33 @@ ok(link.remember(ps, prev, "2026-12-11", names={"grooming-108": "깜빡"})["갈�
    and link.remember(ps, prev, "2026-12-11", names={"hospital-108": "다래동물병원", "grooming-108": "깜빡"})["갈라진_묶음"][0][3] == ["hospital-108"],
    "100 갈라질 때 빠져 있던 번호가 나타나면 상호를 모를 때는 빼고, 옛 상호 그대로면 둠")
 
+# 이름 바뀜 판단의 경계 (12-12 8차: 7차 품질 검증 — 세 글자 이상 앞부분이 같은 새 상호에 옛 대표 번호가 붙었고, 이 경계를 시험이 못 잡았음)
+def rn(kind, old, new):
+    return link.renamed({"id": kind + "-x", "kind": kind, "name": new}, old)
+KEEP = [("hospital", "닥터펫 동물병원", "닥터펫동물병원"), ("grooming", "핑크언니PET샵", "핑크언니펫샵"), ("hospital", "대동가축병원", "대동동물병원"),
+        ("hospital", "테오동물병원", "테오종합동물병원"), ("grooming", "행복애견미용", "행복반려견미용"), ("boarding", "서하온", "서하온 애견유치원&애견호텔"),
+        ("hospital", "공원옆동물병원", "공원옆동물의료센터"), ("grooming", "종합애견미용", "종합펫살롱"),
+        ("hospital", "24시 동물병원", "24시동물병원"),
+        ("pharmacy", "창원 세계로약국", "창원세계로약국"), ("pharmacy", "위례동물약국", "위례약국")]
+SOLD = [("grooming", "대학로동물병원", "대학로멍멍살롱"), ("grooming", "구름빛미용", "구름빛나라애견미용"), ("exhibition", "냥춘기 캣카페", "냥춘기 캣카페 해운대본점"),
+        ("grooming", "해피애견미용", "더해피펫살롱"), ("grooming", "원당애견센터", "원당애견미용"), ("grooming", "해피애견미용", "해피애견미용지점"),
+        ("grooming", "하늘애견미용", "하늘동물애견미용"), ("hospital", "24시동물병원", "동물병원 24시"),
+        ("pharmacy", "광주종로약국", "광주종로온누리약국"), ("pharmacy", "현대약국", "현대종합약국")]
+wrong = [r for r in KEEP if rn(*r)]
+ok(not wrong, "102 표기만 바뀜(띄어쓰기·PET·가축병원·종합·반려견, 업종 낱말로만 된 상호도)이나 업종 낱말만 바뀌어 핵심이 같으면(목록 낱말을 지우기 전 상호로도 견줌) 같은 가게" + (f" — 틀림 {wrong}" if wrong else ""))
+wrong = [r for r in SOLD if not rn(*r)]
+ok(not wrong, "103 세 글자 이상 앞부분만 같거나·옛 핵심이 새 상호 안에 들어 있거나·목록에 없는 낱말(센터·지점·동물)이 붙거나·핵심이 두 글자 미만이면 바뀐 것으로 봄(약국은 '종합'도)" + (f" — 틀림 {wrong}" if wrong else ""))
+ok(respell("대학로동물병원", "대학로동물병원", "대학로멍멍살롱") is None,
+   "104 병원이 문 닫아 혼자 남은 미용실이 세 글자 이상 같은 앞부분을 살린 새 상호로 바뀌면(팔림) 병원 번호를 안 붙임")
+ps, reg = walk([(W6, "2026-12-11"), ([P("grooming-107", "grooming", "깜빡")], "2026-12-12"),
+                ([P("hospital-107", "hospital", "다래 동물병원"), P("grooming-107", "grooming", "깜빡")], "2026-12-13"), ([W6[1]], "2026-12-14")])
+ok(ids_of(ps, "grooming-107") == ["hospital-107", "grooming-107"],
+   "105 갈라질 때 빠져 있던 병원이 표기만 바뀐 옛 상호(띄어쓰기)로 돌아왔다가 문 닫아도 아묾")
+ps, reg = walk([(W6, "2026-12-11"), ([P("grooming-107", "grooming", "깜빡")], "2026-12-12"),
+                ([P("hospital-107", "hospital", "다래동물병원", lat=35.1, addr=B), P("grooming-107", "grooming", "깜빡")], "2026-12-13"), ([W6[1]], "2026-12-14")])
+ok(ids_of(ps, "grooming-107") == ["hospital-107", "grooming-107"],
+   "106 갈라질 때 빠져 있던 병원이 옛 상호 그대로 다른 곳에 나타났다가 문 닫아도 아묾(상호가 같으면 같은 가게로 봄)")
+
 # 기록 파일이 없거나 깨졌을 때
 with tempfile.TemporaryDirectory() as d:
     json.dump([{"id": "hospital-60", "ids": ["hospital-60", "grooming-60"]}, {"id": "grooming-60", "ids": ["hospital-60", "grooming-60"]}],
@@ -377,10 +404,10 @@ with tempfile.TemporaryDirectory() as d:
     ok(link.names(d) == {"grooming-61": "보리", "a-1": "옛이름"}, "85 묶음 기록의 마지막으로 본 상호도 읽고 어제 화면 자료가 덮음")
     json.dump({"묶음": [], "상호": ["x"]}, open(os.path.join(d, "groups.json"), "w", encoding="utf-8"))
     ok(link.names(d) == {"grooming-61": "보리"}, "86 어제 화면 자료의 상호를 읽음(모양이 이상한 줄·깨진 파일·기록 파일은 건너뜀)")
-    json.dump([{"id": "a-20", "ids": [["a-20"], "b-20"]}, {"id": "b-21", "ids": 5}, {"id": "c-22", "ids": ["c-22", "c-22"]}, {"id": "d-23", "ids": ["d-23", "e-23"]}],
+    json.dump([{"id": "a-20", "ids": [["a-20"], "b-20"]}, {"id": "b-21", "ids": 5}, {"id": "c-22", "ids": ["c-22", "c-22"]}, {"id": "d-23", "ids": ["d-23", "e-23"]}, {"id": "f-24", "ids": ["f-24", ""]}],
               open(os.path.join(d, "boarding.json"), "w", encoding="utf-8"))
     ok([e[0] for e in link.previous(d)] == [["d-23", "e-23"], ["hospital-60", "grooming-60"]],
-       "101 어제 화면 자료의 ids 칸 모양이 이상하면(번호 목록이 아님·같은 번호 두 번) 그 줄만 건너뜀(멈추지 않음)")
+       "101 어제 화면 자료의 ids 칸 모양이 이상하면(번호 목록이 아님·같은 번호 두 번·빈 번호) 그 줄만 건너뜀(멈추지 않음)")
 
 print(f"시험 {N - bad}/{N} 통과" if not bad else f"!! 시험 {bad}개 실패")
 sys.exit(1 if bad else 0)

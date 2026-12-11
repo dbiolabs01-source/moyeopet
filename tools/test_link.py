@@ -14,9 +14,17 @@ def run(ps, prev=()):
 def day(ps, prev, today, before=None):   # 하루치: collect 와 같은 순서로, 지난 기록(과 어제 상호)으로 묶고 다음 기록을 만든다
     ps, split = copy.deepcopy(ps), {}
     link.link(ps, prev, split=split, before=before)
-    return ps, link.remember(ps, prev, today, split=split)
+    return ps, link.remember(ps, prev, today, split=split, names=before)
 back = link.entries   # 다음 날 읽는 모양 [(ids, 날, 갈라짐, 갈라질 때 빠져 있던 번호, 바뀌기 전 상호)]으로
 R = lambda rows, cut=(): {"묶음": rows, "갈라진_묶음": list(cut)}
+nr = lambda reg: {k: v for k, v in reg.items() if k != "상호"}   # 묶음 줄만(마지막으로 본 상호는 빼고)
+nm = lambda ps: {p["id"]: p["name"] for p in ps if p.get("lat")}   # 어제 화면 자료의 상호
+def walk(days):   # collect 와 같은 순서로 여러 날: 지난 기록과 마지막으로 본 상호(기록의 '상호' + 어제 지도)를 넘긴다
+    reg, yest = None, []
+    for ps, today in days:
+        ps, reg = day(ps, back(reg) if reg else [], today, before={**(reg or {}).get("상호", {}), **nm(yest)})
+        yest = ps
+    return ps, reg
 ids_of = lambda ps, i: next(p for p in ps if p["id"] == i).get("ids")
 bad = N = 0
 def ok(c, m):
@@ -66,19 +74,19 @@ ok(r["grooming-50"][0] == ["hospital-50", "grooming-50"] and r["grooming-51"][0]
 
 # 묶음 기록(groups.json): 며칠 빠짐·좌표 없음·잠깐 갈라짐
 ps, reg = day([P("hospital-30", "hospital", "솔빛동물병원"), P("grooming-30", "grooming", "솔빛 미용")], [], "2026-12-11")
-ok(reg == R([["2026-12-11", "hospital-30", "grooming-30"]]), "19 첫날 기록")
+ok(nr(reg) == R([["2026-12-11", "hospital-30", "grooming-30"]]), "19 첫날 기록")
 ps, reg = day([P("grooming-30", "grooming", "솔빛 미용", lat=None)], back(reg), "2026-12-12")
-ok(reg == R([["2026-12-11", "hospital-30", "grooming-30"]]), "20 둘 다 지도에서 빠진 날은 지난 기록을 그대로 기억")
+ok(nr(reg) == R([["2026-12-11", "hospital-30", "grooming-30"]]), "20 둘 다 지도에서 빠진 날은 지난 기록을 그대로 기억")
 ps, reg = day([P("grooming-30", "grooming", "솔빛 미용")], back(reg), "2026-12-13")
-ok(ids_of(ps, "grooming-30") == ["hospital-30", "grooming-30"] and reg == R([["2026-12-13", "hospital-30", "grooming-30"]]), "21 돌아오면 같은 대표 번호로 다시 묶음(병원은 별칭)")
+ok(ids_of(ps, "grooming-30") == ["hospital-30", "grooming-30"] and nr(reg) == R([["2026-12-13", "hospital-30", "grooming-30"]]), "21 돌아오면 같은 대표 번호로 다시 묶음(병원은 별칭)")
 ps, reg = day([P("x-1", "grooming", "다른가게")], [(["hospital-31", "grooming-31"], "2025-12-01")], "2026-12-13")
-ok(reg == R([]), "22 1년 넘게 안 보인 기록은 지움")
+ok(nr(reg) == R([]), "22 1년 넘게 안 보인 기록은 지움")
 ps, reg = day([P("hospital-40", "hospital", "보리동물병원"), P("transport-40", "transport", "보리"), P("grooming-40", "grooming", "보리 미용", lat=None)], [], "2026-12-11")
 ps, reg = day([P("transport-40", "transport", "보리", lat=None), P("grooming-40", "grooming", "보리 미용"), P("boarding-40", "boarding", "보리호텔")], back(reg), "2026-12-12")
 ok(ids_of(ps, "grooming-40") == ["hospital-40", "boarding-40", "grooming-40", "transport-40"], "23 기록된 번호가 다 지도 밖이어도 좌표 없는 기록이 고리가 되어 대표 그대로")
 ps, reg = day([P("grooming-41", "grooming", "구름"), P("hospital-41", "hospital", "구름동물병원")], [(["grooming-41", "hospital-41"], "2026-12-10")], "2026-12-11")
 ps, reg = day([P("grooming-41", "grooming", "구름"), P("hospital-41", "hospital", "하늘동물병원")], back(reg), "2026-12-12")
-ok(reg == R([], [["2026-12-11", "grooming-41", "hospital-41", [], {}]]), "24 이름이 바뀌어 갈라진 날은 지난 묶음을 갈라진 묶음으로 기억")
+ok(nr(reg) == R([], [["2026-12-11", "grooming-41", "hospital-41", [], {}]]), "24 이름이 바뀌어 갈라진 날은 지난 묶음을 갈라진 묶음으로 기억")
 ps, reg = day([P("grooming-41", "grooming", "구름"), P("hospital-41", "hospital", "구름동물병원")], back(reg), "2026-12-13")
 ok(ids_of(ps, "hospital-41") == ["grooming-41", "hospital-41"], "25 다시 합쳐지면 대표 번호 그대로(병원이 있어도)")
 ps, reg = day([P("hospital-42", "hospital", "노을동물병원"), P("grooming-42", "grooming", "노을")], [], "2026-12-11")
@@ -93,9 +101,9 @@ ok(r["grooming-43"][0][0] == "hospital-43", "28 같은 날 두 묶음이 합쳐�
 # 갈라진 묶음은 번호를 다른 가게에 붙이지 않는다 (12-11 밤 4차 품질 검증 재현)
 ps, reg = day([P("hospital-44", "hospital", "구름동물병원"), P("grooming-44", "grooming", "구름")], [], "2026-12-11")
 ps, reg = day([P("hospital-44", "hospital", "구름동물병원"), P("grooming-44", "grooming", "하늘미용")], back(reg), "2026-12-12")
-ok(reg == R([], [["2026-12-11", "hospital-44", "grooming-44", [], {}]]), "29 미용실 이름이 바뀌어 다른 가게가 되면 갈라진 묶음으로 기억")
+ok(nr(reg) == R([], [["2026-12-11", "hospital-44", "grooming-44", [], {}]]), "29 미용실 이름이 바뀌어 다른 가게가 되면 갈라진 묶음으로 기억")
 ps, reg = day([P("grooming-44", "grooming", "하늘미용")], back(reg), "2027-01-20")
-ok(ids_of(ps, "grooming-44") is None and reg == R([], [["2026-12-11", "hospital-44", "grooming-44", [], {}]]), "30 한참 뒤 병원이 문을 닫아도 이름이 바뀐 미용실에 병원 번호를 안 붙임")
+ok(ids_of(ps, "grooming-44") is None and nr(reg) == R([], [["2026-12-11", "hospital-44", "grooming-44", [], {}]]), "30 한참 뒤 병원이 문을 닫아도 이름이 바뀐 미용실에 병원 번호를 안 붙임")
 ps, reg = day([P("hospital-45", "hospital", "솔빛동물병원"), P("grooming-45", "grooming", "솔빛")], [], "2026-12-11")
 ps, reg = day([P("hospital-45", "hospital", "새봄동물병원"), P("grooming-45", "grooming", "솔빛")], back(reg), "2026-12-12")
 ps, reg = day([P("grooming-45", "grooming", "솔빛")], back(reg), "2026-12-13")
@@ -111,17 +119,17 @@ ok(ids_of(ps, "hospital-47") is None and reg["갈라진_묶음"] == [["2026-12-1
 M = "서울특별시 강남구 ***"   # 가려진 주소: 주소 열쇠가 없어 좌표로만 이어진다
 ps, reg = day([P("hospital-70", "hospital", "초록동물병원", lat=37.6, addr=M), P("grooming-70", "grooming", "초록", lat=37.6)], [], "2026-12-11")
 ps, reg = day([P("hospital-70", "hospital", "초록동물병원", lat=37.6, addr=M), P("grooming-70", "grooming", "초록", lat=None)], back(reg), "2026-12-12")
-ok(ids_of(ps, "hospital-70") == ["hospital-70", "grooming-70"] and reg == R([["2026-12-12", "hospital-70", "grooming-70"]]),
+ok(ids_of(ps, "hospital-70") == ["hospital-70", "grooming-70"] and nr(reg) == R([["2026-12-12", "hospital-70", "grooming-70"]]),
    "34 좌표만 잃어 주소로 안 이어져도 이름이 같으면 갈라진 것이 아니고 계속 이어감")
 G3 = [P("grooming-48", "grooming", "구름"), P("hospital-48", "hospital", "구름동물병원"), P("boarding-48", "boarding", "구름호텔")]
 ps, reg = day(G3, [(["grooming-48", "boarding-48", "hospital-48"], "2026-12-10")], "2026-12-11")
 ps, reg = day([P("grooming-48", "grooming", "구룸")] + G3[1:], back(reg), "2026-12-12")
 ok(ids_of(ps, "hospital-48") == ["hospital-48", "boarding-48"], "35 대표 기록 이름이 하루 바뀌면 남은 묶음은 그날만 임시 대표")
 ps, reg = day(G3, back(reg), "2026-12-13")
-ok(ids_of(ps, "hospital-48") == ["grooming-48", "boarding-48", "hospital-48"] and reg == R([["2026-12-13", "grooming-48", "boarding-48", "hospital-48"]]),
+ok(ids_of(ps, "hospital-48") == ["grooming-48", "boarding-48", "hospital-48"] and nr(reg) == R([["2026-12-13", "grooming-48", "boarding-48", "hospital-48"]]),
    "36 이름이 돌아와 다시 합쳐지면 원래 대표 번호를 되찾고 갈라진 기억은 끝남")
 ps, reg = day([P("x-2", "grooming", "다른가게")], [(["hospital-49", "grooming-49"], "2025-12-01", True)], "2026-12-13")
-ok(reg == R([]), "37 갈라진 묶음도 1년 넘게 지나면 잊음")
+ok(nr(reg) == R([]), "37 갈라진 묶음도 1년 넘게 지나면 잊음")
 
 # 갈라졌다가 다시 한 가게가 되면 아문다 (12-11 밤 5차: 4차 검증관 모의에서 하루 이름 깜빡임 뒤 문 닫은 대표 번호를 잃던 것)
 G4 = [P("grooming-71", "grooming", "다래"), P("boarding-71", "boarding", "다래호텔"), P("transport-71", "transport", "다래")]
@@ -132,7 +140,7 @@ ps, reg = day([G4[0], P("boarding-71", "boarding", "깜빡호텔"), G4[2]], back
 ok(ids_of(ps, "grooming-71") == ["grooming-71", "transport-71"] and reg["갈라진_묶음"] == [["2026-12-11", *H4, ["hospital-71"], {}]],
    "39 하루 이름이 깜빡여 갈라지면 그날 이미 빠져 있던 번호(문 닫은 대표)를 적어 두고 아무 데도 안 붙임")
 ps, reg = day(G4, back(reg), "2026-12-13")
-ok(ids_of(ps, "grooming-71") == H4 and reg == R([["2026-12-13", *H4]]), "40 다음 날 다시 한 가게가 되면 아물어 문 닫은 대표 번호를 되찾고 갈라진 기억은 끝남")
+ok(ids_of(ps, "grooming-71") == H4 and nr(reg) == R([["2026-12-13", *H4]]), "40 다음 날 다시 한 가게가 되면 아물어 문 닫은 대표 번호를 되찾고 갈라진 기억은 끝남")
 ps, reg = day([P("hospital-72", "hospital", "마루동물병원"), P("grooming-72", "grooming", "마루"), P("boarding-72", "boarding", "마루호텔")], [], "2026-12-11")
 ps, reg = day([P("hospital-72", "hospital", "마루동물병원"), P("grooming-72", "grooming", "마루"), P("boarding-72", "boarding", "바다호텔")], back(reg), "2026-12-12")
 ps, reg = day([P("hospital-72", "hospital", "마루동물병원"), P("grooming-72", "grooming", "마루")], back(reg), "2027-01-20")
@@ -154,7 +162,7 @@ ps, r1 = day([P("hospital-74", "hospital", "보라동물병원"), P("grooming-74
 ps, reg = day([P("grooming-74", "grooming", "깜빡")], back(r1), "2026-12-12", before={"hospital-74": "보라동물병원", "grooming-74": "보라"})
 ok(ids_of(ps, "grooming-74") is None, "45 하루 이름이 깜빡인 기록만 남은 날도 안 붙임")
 ps, reg = day([P("hospital-74", "hospital", "보라동물병원"), P("grooming-74", "grooming", "보라")], back(reg), "2026-12-13", before={"grooming-74": "깜빡"})
-ok(ids_of(ps, "grooming-74") == ["hospital-74", "grooming-74"] and reg == R([["2026-12-13", "hospital-74", "grooming-74"]]),
+ok(ids_of(ps, "grooming-74") == ["hospital-74", "grooming-74"] and nr(reg) == R([["2026-12-13", "hospital-74", "grooming-74"]]),
    "46 다음 날 이름이 돌아오면 아물어 다시 한 가게(대표 그대로)")
 ps, reg = day([P("hospital-75", "hospital", "다솜동물병원"), P("grooming-75", "grooming", "다솜")], [], "2026-12-11")
 ps, reg = day([P("grooming-75", "grooming", "다솜")], back(reg), "2026-12-12", before={"hospital-75": "다솜동물병원", "grooming-75": "다솜"})
@@ -163,8 +171,129 @@ ps, reg = day([P("grooming-75", "grooming", "깜빡")], back(reg), "2026-12-13",
 ok(ids_of(ps, "grooming-75") is None and reg["갈라진_묶음"] == [["2026-12-12", "hospital-75", "grooming-75", ["hospital-75"], {"grooming-75": "다솜"}]],
    "48 그 미용실 이름이 하루 바뀌면 그날은 병원 번호를 안 붙이고 바뀌기 전 상호를 적어 둠")
 ps, reg = day([P("grooming-75", "grooming", "다솜")], back(reg), "2026-12-14", before={"grooming-75": "깜빡"})
-ok(ids_of(ps, "grooming-75") == ["hospital-75", "grooming-75"] and reg == R([["2026-12-14", "hospital-75", "grooming-75"]]),
+ok(ids_of(ps, "grooming-75") == ["hospital-75", "grooming-75"] and nr(reg) == R([["2026-12-14", "hospital-75", "grooming-75"]]),
    "49 옛 상호로 돌아오면 혼자 남은 가게라도 아물어 병원 번호를 되찾음")
+
+# 갈라진 날 어제 상호 그대로 남은 가게가 하나뿐이면 그 가게가 이어 간다 (12-11 밤 6차: 5차 충돌 검증 재현. 4차는 맞게 이어받던 경우)
+G5 = [P("grooming-81", "grooming", "구름"), P("transport-81", "transport", "구름"), P("boarding-81", "boarding", "구름호텔")]
+D5 = [P("hospital-81", "hospital", "구름동물병원")] + G5
+S5 = G5[:2] + [P("boarding-81", "boarding", "바다호텔")]
+H5 = ["hospital-81", "grooming-81", "transport-81"]
+ps, reg = day(D5, [], "2026-12-11")
+ps, reg = day(G5, back(reg), "2026-12-12", before=nm(D5))
+r56 = reg
+ps, reg = day(S5, back(reg), "2026-12-13", before=nm(G5))
+ok(ids_of(ps, "grooming-81") == H5 and ids_of(ps, "boarding-81") is None,
+   "50 대표(병원)가 문 닫은 뒤 남은 호텔 하나만 팔리면 이름 그대로인 미용·운송이 병원 번호를 이어받음(팔린 호텔에는 안 붙음)")
+ps, reg = day(S5, back(reg), "2027-03-01", before=nm(S5))
+ok(ids_of(ps, "grooming-81") == H5 and reg["묶음"][0] == ["2027-03-01", *H5], "51 다음 날부터는 남은 가게의 묶음 기록이 이어 감")
+r57 = reg
+ps, reg = day(S5[1:], back(r57), "2027-03-02", before=nm(S5))
+ok(ids_of(ps, "transport-81") == H5 and ids_of(ps, "boarding-81") is None, "52 그 뒤 미용이 문을 닫아도 운송이 병원·미용 번호를 이어받고, 팔린 호텔에는 안 붙음")
+ps, reg = day([P("grooming-81", "grooming", "하늘"), P("transport-81", "transport", "하늘"), S5[2]], back(r57), "2027-03-02", before=nm(S5))
+ok(ids_of(ps, "grooming-81") == ["grooming-81", "transport-81"], "53 이어 가던 가게도 통째로 이름이 바뀌면(팔림) 병원 번호를 안 붙임")
+ps, reg = day(G5[:2] + [P("boarding-81", "boarding", "바다호텔", lat=None)], back(r56), "2026-12-13", before=nm(G5))
+ok(ids_of(ps, "grooming-81") == H5, "54 팔린 호텔이 그날 좌표까지 빠져도 병원 번호만 이어받고 팔린 호텔 번호는 안 붙임")
+N4 = [P("hospital-84", "hospital", "누리동물병원"), P("grooming-84", "grooming", "누리", addr=M), P("transport-84", "transport", "누리"), P("boarding-84", "boarding", "누리호텔")]
+ps, reg = day(N4, [], "2026-12-11")
+ps, reg = day(N4[1:], back(reg), "2026-12-12", before=nm(N4))
+ps, reg = day([P("grooming-84", "grooming", "누리", lat=None, addr=M), N4[2], P("boarding-84", "boarding", "바다호텔")], back(reg), "2026-12-13", before=nm(N4[1:]))
+ok(ids_of(ps, "transport-84") == ["hospital-84", "grooming-84", "transport-84"], "55 이어 가는 쪽에서 좌표 없이 남은 같은 이름의 기록 번호도 함께 이어받음")
+O6 = [P("grooming-82", "grooming", "소나무"), P("boarding-82", "boarding", "소나무호텔")]
+ps, reg = day([P("hospital-82", "hospital", "소나무동물병원")] + O6, [], "2026-12-11")
+ps, reg = day(O6, back(reg), "2026-12-12", before=nm([P("hospital-82", "hospital", "소나무동물병원")] + O6))
+ps, reg = day([O6[0], P("boarding-82", "boarding", "소나무호텔", lat=35.1, addr=B)], back(reg), "2026-12-13", before=nm(O6))
+ok(ids_of(ps, "grooming-82") == ["hospital-82", "grooming-82"] and ids_of(ps, "boarding-82") is None,
+   "56 두 쪽 다 상호 그대로면(옮김·표기만 바뀜) 기록이 많은 쪽, 같으면 오래 가는 허가(미용) 쪽이 문 닫은 대표 번호를 이어받음")
+O7 = [P("hospital-83", "hospital", "다온동물병원"), P("grooming-83", "grooming", "다온"), P("boarding-83", "boarding", "다온호텔")]
+ps, reg = day(O7, [], "2026-12-11")
+ps, reg = day([O7[1]], back(reg), "2026-12-12", before=nm(O7))
+ps, reg = day([O7[1], P("boarding-83", "boarding", "바다호텔")], back(reg), "2026-12-13", before=nm([O7[1]]))
+ok(ids_of(ps, "grooming-83") is None, "57 다른 쪽 기록이 어제 지도에 없어 바뀐 줄 모르면(빠졌다가 돌아옴) 안 붙임")
+ps, reg = day(G4, [(["hospital-71", "grooming-71", "boarding-71", "transport-71"], "2026-12-10")], "2026-12-11")
+ps, reg = day([G4[0], P("boarding-71", "boarding", "깜빡호텔"), G4[2]], back(reg), "2026-12-12", before=nm(G4))
+ok(ids_of(ps, "grooming-71") == ["hospital-71", "grooming-71", "transport-71"], "58 하루 이름이 깜빡인 날도 어제 상호 그대로인 쪽이 하나뿐이면 그쪽이 문 닫은 대표 번호를 이어받음")
+ps, reg = day(G4, back(reg), "2026-12-13", before={"grooming-71": "다래", "transport-71": "다래", "boarding-71": "깜빡호텔"})
+ok(ids_of(ps, "grooming-71") == H4 and nr(reg) == R([["2026-12-13", *H4]]), "59 다음 날 이름이 돌아오면 아물어 원래 묶음 그대로(기록도 하나로)")
+
+ps, reg = walk([([P("hospital-89", "hospital", "온새동물병원"), P("grooming-89", "grooming", "온새"), P("transport-89", "transport", "온새"),
+                   P("boarding-89", "boarding", "온새호텔")], "2026-12-11"),
+                 ([P("grooming-89", "grooming", "온새"), P("transport-89", "transport", "온새"), P("boarding-89", "boarding", "온새호텔")], "2026-12-12"),
+                 ([P("grooming-89", "grooming", "온새"), P("transport-89", "transport", "온새"), P("boarding-89", "boarding", "온새호텔", lat=35.1, addr=B)], "2026-12-13")])
+ok(ids_of(ps, "grooming-89") == ["hospital-89", "grooming-89", "transport-89"] and ids_of(ps, "boarding-89") is None, "60 옮긴 쪽보다 기록이 많은 쪽이 이어받음")
+
+# 마지막으로 본 상호와 견준다 (12-11 밤 6차: 5차 품질 검증 재현 — 어제 지도에 없던 기록은 이름이 바뀐 줄 몰랐음)
+def away(gap):   # 병원이 문 닫아 혼자 남은 미용실이 gap 일 빠졌다가 새 주인 이름으로 돌아옴
+    return walk([([P("hospital-85", "hospital", "마루동물병원"), P("grooming-85", "grooming", "마루")], "2026-12-11"),
+                 ([P("grooming-85", "grooming", "마루")], "2026-12-12")] + [([], "2026-12-%02d" % (13 + k)) for k in range(gap)]
+                + [([P("grooming-85", "grooming", "바다미용")], "2026-12-%02d" % (13 + gap))])
+ps, reg = away(1)
+ok(ids_of(ps, "grooming-85") is None, "61 병원이 문 닫아 혼자 남은 미용실이 하루 빠졌다가 새 이름으로 돌아오면 병원 번호를 안 붙임")
+ps, reg = away(3)
+ok(ids_of(ps, "grooming-85") is None and reg["상호"] == {"hospital-85": "마루동물병원", "grooming-85": "바다미용"},
+   "62 사흘 빠졌다 돌아와도 같음(빠진 동안에도 마지막으로 본 상호를 이어 적음)")
+ps, reg = walk([([P("hospital-85", "hospital", "마루동물병원"), P("grooming-85", "grooming", "마루")], "2026-12-11"),
+                ([P("grooming-85", "grooming", "마루")], "2026-12-12"), ([P("grooming-85", "grooming", "바다미용", lat=None)], "2026-12-13"),
+                ([P("grooming-85", "grooming", "바다미용")], "2026-12-14")])
+ok(ids_of(ps, "grooming-85") is None and reg["갈라진_묶음"] == [["2026-12-12", "hospital-85", "grooming-85", ["hospital-85"], {"grooming-85": "마루"}]],
+   "63 좌표 없이 남은 날 새 이름으로 바뀌어도 알아보고, 지도에 돌아와도 병원 번호를 안 붙임")
+ps, reg = walk([([P("hospital-86", "hospital", "다래동물병원"), P("grooming-86", "grooming", "다래"), P("boarding-86", "boarding", "다래호텔")], "2026-12-11"),
+                ([P("grooming-86", "grooming", "다래"), P("boarding-86", "boarding", "다래호텔", lat=None)], "2026-12-12"),
+                ([P("grooming-86", "grooming", "바다"), P("boarding-86", "boarding", "바다호텔", lat=None)], "2026-12-13")])
+ok(ids_of(ps, "grooming-86") is None, "64 좌표를 잃은 호텔까지 가게 전체가 새 이름이 되면(통째로 팔림) 병원 번호를 안 붙임")
+W2 = [P("hospital-87", "hospital", "다래동물병원"), P("grooming-87", "grooming", "다래")]
+ps, reg = walk([(W2 + [P("boarding-87", "boarding", "다래호텔")], "2026-12-11"), ([W2[0], P("grooming-87", "grooming", "깜빡")], "2026-12-12"),
+                (W2 + [P("boarding-87", "boarding", "바다호텔")], "2026-12-13"), (W2 + [P("boarding-87", "boarding", "바다호텔")], "2026-12-14"), (W2, "2026-12-15")])
+ok(ids_of(ps, "hospital-87") == ["hospital-87", "grooming-87"], "65 갈라질 때 빠져 있던 호텔이 그사이 새 가게로 나타났다 다시 빠지면 아물어도 그 번호를 안 붙임")
+ps, reg = walk([([P("hospital-88", "hospital", "보리동물병원"), P("grooming-88", "grooming", "보리"), P("boarding-88", "boarding", "보리호텔")], "2026-12-11"),
+                ([P("boarding-88", "boarding", "바다호텔")], "2026-12-12"),
+                ([P("boarding-88", "boarding", "보리호텔"), P("grooming-88", "grooming", "하늘미용")], "2026-12-13")])
+ok(ids_of(ps, "boarding-88") is None and ids_of(ps, "grooming-88") is None and len(reg["갈라진_묶음"]) == 1,
+   "66 이름이 바뀌어 갈라진 기록이 옛 상호로 돌아와도 다른 기록이 다른 가게로 나타나 있으면 아물지 않음(멈추지 않고)")
+
+# 표기만 바뀐 상호는 이름이 바뀐 것으로 보지 않는다 (12-11 밤 6차: 5차 품질 검증이 실제 묶음 기록으로 센 표기 바뀜)
+def respell(hospital, old, new):   # 병원이 문 닫은 뒤 혼자 남은 미용실 상호의 표기만 바뀜
+    ps, reg = walk([([P("hospital-90", "hospital", hospital), P("grooming-90", "grooming", old)], "2026-12-11"),
+                    ([P("grooming-90", "grooming", old)], "2026-12-12"), ([P("grooming-90", "grooming", new)], "2026-12-13")])
+    return ids_of(ps, "grooming-90")
+HG = ["hospital-90", "grooming-90"]
+ok(respell("남산동물병원", "남산펫살롱", "남산PET살롱") == HG, "67 병원이 문 닫은 뒤 미용실 상호가 펫→PET 로 표기만 바뀌면 병원 번호 그대로")
+ok(respell("다온동물병원", "다온", "다온본점") == HG, "68 뒤에 '본점'만 붙어도 그대로")
+ok(respell("다나은동물병원", "다나은강아지미용센터", "다나은강아지미 용센터") == HG, "69 업종 낱말 가운데에 띄어쓰기가 들어가도 그대로")
+ok(respell("해피동물병원", "해피 미용", "해피미용") == HG, "70 띄어쓰기만 바뀌어도 그대로")
+ok(respell("행복동물병원", "행복애견미용", "행복반려견미용") == HG, "71 애견→반려견 처럼 업종 낱말만 바뀌어도 그대로")
+ok(respell("해피하우스동물병원", "해피펫하우스", "해피PET하우스") == HG, "72 펫 뒤에 다른 말이 이어져도 펫↔PET 표기만 바뀐 것은 그대로")
+ok(respell("행복동물병원", "행복애견미용", "바다애견미용") is None, "73 앞부분까지 바뀌면(새 주인) 병원 번호를 안 붙임")
+
+# 지도에 실린 기록이 하나도 없는 날 (12-11 밤 6차 작은 세계 탐색 재현)
+W3 = [P("hospital-95", "hospital", "다래동물병원"), P("grooming-95", "grooming", "다래")]
+ps, reg = walk([(W3, "2026-12-11"), ([P("hospital-95", "hospital", "다래동물병원", lat=None), P("grooming-95", "grooming", "바다미용", lat=None)], "2026-12-12"),
+                ([P("grooming-95", "grooming", "바다미용")], "2026-12-13")])
+ok(ids_of(ps, "grooming-95") is None, "74 둘 다 좌표 없이 남은 날 미용실만 팔려 이름이 바뀌면, 다음 날 혼자 지도에 나와도 병원 번호를 안 붙임")
+ps, reg = walk([(W3, "2026-12-11"), ([P("hospital-95", "hospital", "다래동물병원", lat=None), P("grooming-95", "grooming", "다래", lat=None)], "2026-12-12"),
+                ([P("grooming-95", "grooming", "다래")], "2026-12-13")])
+ok(ids_of(ps, "grooming-95") == ["hospital-95", "grooming-95"], "75 둘 다 좌표 없이 남은 날도 이름이 그대로면 이어 가고, 다음 날 병원이 빠져도 병원 번호 그대로")
+
+# 규칙을 하나씩 꺼 봐도 시험이 다 통과하던 곳 (12-11 밤 6차 변이 시험)
+ps, reg = walk([([P("grooming-91", "grooming", "다래"), P("boarding-91", "boarding", "다래호텔")], "2026-12-11"),
+                ([P("grooming-91", "grooming", "다래"), P("boarding-91", "boarding", "다래호텔", lat=35.1, addr=B)], "2026-12-12"),
+                ([P("grooming-91", "grooming", "다래"), P("boarding-91", "boarding", "다래호텔", lat=None, addr=B)], "2026-12-13")])
+ok(ids_of(ps, "grooming-91") is None and len(reg["갈라진_묶음"]) == 1,
+   "76 옮겨 갈라진 가게가 좌표를 잃어 지도에 한 곳만 남으면 이름이 같아도 아물지 않음(옮긴 주소의 번호를 안 붙임)")
+ps, reg = walk([([P("hospital-92", "hospital", "행복한동물병원"), P("grooming-92", "grooming", "행복한세상"), P("boarding-92", "boarding", "행복한호텔")], "2026-12-11"),
+                ([P("hospital-92", "hospital", "행복한동물병원"), P("grooming-92", "grooming", "행복한나라")], "2026-12-12")])
+ok(ids_of(ps, "grooming-92") == ["hospital-92", "boarding-92", "grooming-92"],
+   "77 남은 기록 가운데 하나만 상호가 바뀌고(오늘도 같은 가게로 묶임) 나머지가 그대로면 갈라지지 않고 빠진 호텔 번호도 그대로")
+ps = [P("grooming-93", "grooming", "다래"), P("boarding-93", "boarding", "바다호텔", lat=35.1, addr=B)]
+prev = back(R([["2026-12-10", "grooming-93", "boarding-93"]]))
+link.link(ps, prev)
+ok(nr(link.remember(ps, prev, "2026-12-11")) == R([], [["2026-12-10", "grooming-93", "boarding-93", [], {}]]),
+   "78 split 없이 불러도 지난 묶음 번호가 오늘 두 가게에 나뉘어 있으면 remember 가 스스로 갈라진 묶음으로 기억")
+ps, reg = walk([([P("boarding-94", "boarding", "다래호텔"), P("transport-94", "transport", "다래")], "2026-12-11"),
+                ([P("boarding-94", "boarding", "다래호텔"), P("transport-94", "transport", "바다")], "2026-12-12"),
+                ([P("hospital-94", "hospital", "다래동물병원"), P("boarding-94", "boarding", "다래호텔"), P("transport-94", "transport", "바다")], "2026-12-13")])
+ok((ids_of(ps, "hospital-94") or [""])[0] == "boarding-94" and "hospital-94" in ids_of(ps, "hospital-94"),
+   "79 갈라진 묶음도 대표 번호를 지키는 데 씀: 남은 호텔 자리에 같은 이름 병원이 새로 들어와도 대표는 호텔 번호 그대로")
 
 # 기록 파일이 없거나 깨졌을 때
 with tempfile.TemporaryDirectory() as d:
@@ -172,27 +301,31 @@ with tempfile.TemporaryDirectory() as d:
               open(os.path.join(d, "hospital.json"), "w", encoding="utf-8"))
     json.dump({"만든시각": "x"}, open(os.path.join(d, "summary.json"), "w", encoding="utf-8"))
     yesterday = [(["hospital-60", "grooming-60"], None, False, (), {})]
-    ok(link.previous(d) == yesterday, "50 기록 파일이 없으면 어제 화면 자료로")
+    ok(link.previous(d) == yesterday, "80 기록 파일이 없으면 어제 화면 자료로")
     open(os.path.join(d, "groups.json"), "w", encoding="utf-8").write("{깨짐")
-    ok(link.previous(d) == yesterday, "51 기록 파일이 깨졌으면 어제 화면 자료로")
+    ok(link.previous(d) == yesterday, "81 기록 파일이 깨졌으면 어제 화면 자료로")
     json.dump({"묶음": []}, open(os.path.join(d, "groups.json"), "w", encoding="utf-8"))
-    ok(link.previous(d) == yesterday, "52 기록이 비었어도 어제 화면 자료의 묶음은 이어감")
+    ok(link.previous(d) == yesterday, "82 기록이 비었어도 어제 화면 자료의 묶음은 이어감")
     json.dump({"묶음": [[20261211, "a-1", "b-1"], ["2026-12-11", "a-2"], ["2026-13-45", "a-3", "b-3"], ["2026-12-01", "a-4", "a-4"],
                         ["2026-12-05", "a-5", "b-5"], ["2026-12-09", "a-6", "b-6"], ["2026-12-09", "a-6", "b-6"]]},
               open(os.path.join(d, "groups.json"), "w", encoding="utf-8"))
-    ok(link.previous(d) == yesterday + [(["a-6", "b-6"], "2026-12-09", False, (), {}), (["a-5", "b-5"], "2026-12-05", False, (), {})], "53 모양이 이상한 줄·겹친 줄은 건너뛰고 최근 것부터")
+    ok(link.previous(d) == yesterday + [(["a-6", "b-6"], "2026-12-09", False, (), {}), (["a-5", "b-5"], "2026-12-05", False, (), {})], "83 모양이 이상한 줄·겹친 줄은 건너뛰고 최근 것부터")
     link.save(d, {"묶음": [["2026-12-10", "a-7", "b-7"], ["2026-12-10", "a-11", "b-11", ["a-11"]]],
                   "갈라진_묶음": [["2026-12-08", "a-8", "b-8"], ["2026-12-01", "a-7", "b-7", []], "x", ["2026-12-02", 5, "b-9"],
                                 ["2026-12-07", "a-9", "b-9", "c-9", ["a-9"]], ["2026-12-06", "a-10", "b-10", ["z-1"]],
-                                ["2026-12-05", "a-12", "b-12", [], {"b-12": "옛이름"}], ["2026-12-04", "a-13", "b-13", [], {"z-1": "x"}]]})
+                                ["2026-12-05", "a-12", "b-12", [], {"b-12": "옛이름"}], ["2026-12-04", "a-13", "b-13", [], {"z-1": "x"}],
+                                ["2026-12-03", "a-9", "b-9", "c-9", ["a-9", "b-9"]]]})
     ok(link.previous(d) == yesterday + [(["a-7", "b-7"], "2026-12-10", True, (), {}), (["a-8", "b-8"], "2026-12-08", True, (), {}),
                                         (["a-9", "b-9", "c-9"], "2026-12-07", True, ("a-9",), {}), (["a-12", "b-12"], "2026-12-05", True, (), {"b-12": "옛이름"})]
        and not os.path.exists(os.path.join(d, "groups.json.tmp")) and "설명" in json.load(open(os.path.join(d, "groups.json"), encoding="utf-8")),
-       "54 갈라진 묶음과 끝의 빠져 있던 번호·바뀌기 전 상호도 읽고(그 줄에 없는 번호·묶음 줄 끝 목록은 건너뜀), 두 곳에 같은 줄이 있으면 최근 날·갈라짐으로 합침, 다 쓴 뒤 바꿔 넣음")
+       "84 갈라진 묶음과 끝의 빠져 있던 번호·바뀌기 전 상호도 읽고(그 줄에 없는 번호·묶음 줄 끝 목록은 건너뜀), 두 곳에 같은 줄이 있으면 최근 날·갈라짐으로 합침, 다 쓴 뒤 바꿔 넣음")
 
     json.dump([{"id": "grooming-61", "name": "보리"}, {"id": 5, "name": "x"}, "y"], open(os.path.join(d, "grooming.json"), "w", encoding="utf-8"))
     open(os.path.join(d, "cafe.json"), "w", encoding="utf-8").write("[깨짐")
-    ok(link.names(d) == {"grooming-61": "보리"}, "55 어제 화면 자료의 상호를 읽음(모양이 이상한 줄·깨진 파일·기록 파일은 건너뜀)")
+    json.dump({"묶음": [], "상호": {"grooming-61": "옛보리", "a-1": "옛이름", "b-1": 5}}, open(os.path.join(d, "groups.json"), "w", encoding="utf-8"))
+    ok(link.names(d) == {"grooming-61": "보리", "a-1": "옛이름"}, "85 묶음 기록의 마지막으로 본 상호도 읽고 어제 화면 자료가 덮음")
+    json.dump({"묶음": [], "상호": ["x"]}, open(os.path.join(d, "groups.json"), "w", encoding="utf-8"))
+    ok(link.names(d) == {"grooming-61": "보리"}, "86 어제 화면 자료의 상호를 읽음(모양이 이상한 줄·깨진 파일·기록 파일은 건너뜀)")
 
 print(f"시험 {N - bad}/{N} 통과" if not bad else f"!! 시험 {bad}개 실패")
 sys.exit(1 if bad else 0)

@@ -210,7 +210,7 @@ def build():
     """data/raw 의 원본만으로 화면용 데이터를 다시 만든다 (다시 받지 않음)."""
     import enrich, link
     prev = link.previous(os.path.join(ROOT, "data"))   # 지난 묶음 기록 [(ids, 마지막으로 본 날, 갈라짐, 갈라질 때 빠져 있던 번호, 바뀌기 전 상호)] (덮어쓰기 전에 읽는다)
-    before = link.names(os.path.join(ROOT, "data"))   # 어제 지도에 실린 기록의 상호(하루 사이 이름이 바뀐 기록을 알아보려고)
+    before = link.names(os.path.join(ROOT, "data"))   # 번호마다 마지막으로 본 상호(묶음 기록의 '상호' + 어제 화면 자료): 그사이 이름이 바뀐 기록을 알아보려고
     places = []
     for kind in MOIS:
         raw = load_raw(kind)
@@ -246,7 +246,7 @@ def build():
         json.dump(rows, open(os.path.join(web, kind + ".json"), "w", encoding="utf-8"),
                   ensure_ascii=False, separators=(",", ":"))
     kst = time.gmtime(time.time() + 9 * 3600)   # 어디서 돌든 한국 시간으로 적는다
-    reg = link.remember(places, prev, time.strftime("%Y-%m-%d", kst), split=split)
+    reg = link.remember(places, prev, time.strftime("%Y-%m-%d", kst), split=split, names=before)
     link.save(web, reg)   # 쓰다 끊겨도 어제 기록이 남게, 다 쓴 뒤에 바꿔 넣는다
     now = {tuple(p["ids"]) for p in places if p.get("ids")}
     summary = {"만든시각": time.strftime("%Y-%m-%d %H:%M", kst), "합계": len(places), "지도에_실린_수": counts,

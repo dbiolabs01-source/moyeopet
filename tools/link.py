@@ -63,14 +63,16 @@ def same(p, q, a, b):
     return len(s) >= 3 and l.startswith(s)
 
 EXTRA = ("본점", "종합", "반려견")   # 붙거나 빠져도 같은 가게로 보는 낱말(자비스가 정한 값: renamed 설명)
-SAME_WORD = (("pet", "펫"), ("센타", "센터"), ("가축병원", "동물병원"))   # 같은 뜻의 다른 표기
+SAME_WORD = (("pet", "펫"), ("팻", "펫"), ("샾", "샵"), ("센타", "센터"), ("가축병원", "동물병원"))   # 같은 뜻의 다른 표기·흔한 오타
 
 def renamed(p, old):
     """기록 p 의 상호가 마지막으로 본 상호 old 에서 바뀌어(팔림·다른 가게) 옛 이름의 자기와 같은 가게로 안 보이나.
-    같은 가게로 보는 것은 업종 낱말을 뺀 핵심(core, 두 글자 이상)이 같거나 표기만 바뀐 것뿐이다: 띄어쓰기·대소문자, 펫↔PET, 센타↔센터,
-    가축병원↔동물병원, '본점·종합·반려견'이 붙거나 빠짐. 핵심은 이 낱말을 지우기 전 상호로도 견준다(지우면 핵심이 너무 짧아지는 상호).
-    낱말은 자비스가 정한 값: 12-12 실제 같은 자리 후속 허가 짝(가축병원·종합)과 6차 품질 검증 목록(본점·반려견)에서 골랐고,
-    '지점'은 '명지점'처럼 지명에 섞여 뺐다. 동물약국은 핵심이 같거나 띄어쓰기·대소문자만 다를 때.
+    같은 가게로 보는 것은 업종 낱말을 뺀 핵심(core, 두 글자 이상)이 같거나 표기만 바뀐 것뿐이다: 띄어쓰기·대소문자, 펫↔PET·팻(오타),
+    샵↔샾(오타), 센타↔센터, 가축병원↔동물병원, '본점·종합·반려견'이 붙거나 빠짐. 동물약국은 핵심이 같거나 띄어쓰기·대소문자만 다를 때.
+    핵심이 이 낱말뿐인 상호('종합애견미용 → 종합펫살롱')와 한 글자 핵심('솔동물약국 → 솔약국')은 표기만 같을 때만 같은 가게로 본다
+    (그 낱말·글자 하나 같은 것은 근거가 약하다: 12-12 8차 충돌·품질 검증).
+    낱말은 자비스가 정한 값: 12-12 실제 같은 자리 후속 허가 짝(가축병원·종합·팻·샾)과 6차 품질 검증 목록(본점·반려견)에서 골랐고,
+    '지점'은 '명지점'처럼 지명에 섞여 뺐다. 약국의 '온누리'(실제 짝 전화 같음 4·다름 2)·'365'(같음 2·다름 1)는 새 주인일 수 있어 안 넣었다.
     묶음 기준(same)과 달리 앞부분만 같은 새 상호는 바뀐 것으로 본다(대학로동물병원 → 대학로멍멍살롱, 해피애견미용 → 해피독,
     냥춘기 캣카페 → 냥춘기 캣카페 해운대본점). 같은 가게가 지점 이름을 붙인 경우가 더 많지만(실제 후속 허가 짝 43),
     새 주인에게 문 닫은 옛 대표 번호를 붙이는 것보다 번호를 잃는 쪽이 덜 해롭다(12-12 7차 품질 검증)."""
@@ -88,7 +90,25 @@ def renamed(p, old):
     a, b = tidy(p["name"]), tidy(old)
     if a == b:
         return False
-    return not any(len(x) >= 2 and x == y for x, y in ((core(a), core(b)), (core(p["name"]), core(old))))
+    a, b = core(a), core(b)
+    return not (len(a) >= 2 and a == b)
+
+def _apart(ids, was, rec, last=None):
+    """갈라진 묶음 줄(번호 ids, 바뀌기 전 상호 was)에서 한 묶음에 넣지 않을 짝 [(x, y)]: x 는 아직 옛 상호로 안 돌아온(팔린) 기록
+    (오늘 자료에 없으면 아래처럼 마지막으로 본 상호로 판단), y 는 그 줄의 나머지 번호(문 닫은 번호까지)와, 이름이 바뀐 다른 기록 가운데 지금 상호가 x 와 같은 가게로 안 보이는 것
+    (핵심이 같거나 표기만 다른 것만 같은 가게: 함께 팔린 허가끼리는 새 상호가 같다. 앞부분만 닮은 새 상호는 날을 달리해 팔렸거나 다른 주인일 수 있다:
+    12-12 9차 모의 — '퍼피살롱 365'와 '퍼피365봄내테라스펫호텔', 같은 날 다른 주인에게 팔린 '도그캠프펫호텔'과 '도그캠프창문애견미용').
+    오늘 자료에 없는(문 닫은·빠진) 기록은 마지막으로 본 상호(last)로 견준다: 팔린 뒤 문 닫아도 팔린 쪽에 두어, 그 번호가 옛 짝 쪽 묶음에는
+    별칭으로도 안 붙고 함께 팔린 짝(지금 상호가 같은 가게)의 묶음에는 붙는다(12-12 9차 모의: 가게째 팔린 뒤 함께 팔린 미용실이 문 닫으면
+    옛 짝 쪽으로 셈해 같은 새 주인의 호텔에도 못 붙었고, 새 주인의 다른 허가가 앞부분 규칙으로 옛 병원과 묶이면 그 번호가 병원 묶음에 붙었다).
+    link 는 짝을 한 묶음에 넣지 않고(나머지 번호를 팔린 기록의 묶음에 붙이지도 않는다), remember 는 짝의 y 가 오늘도 있는(자료나 오늘 묶음에)
+    동안 그 줄의 날을 새로 적는다."""
+    last = last or {}
+    now = {x: rec[x] if x in rec else {"kind": x.split("-")[0], "name": last[x]} for x in was if x in rec or x in last}
+    sold = [x for x, n in was.items() if x in now and renamed(now[x], n)]
+    out = [(x, y) for x in sold for y in ids if y not in sold]
+    out += [(x, y) for x in sold for y in sold if x != y and (renamed(now[x], now[y]["name"]) or renamed(now[y], now[x]["name"]))]
+    return out
 
 LASTING = ["hospital", "grooming", "boarding"]   # 12-03 → 12-11 사이 사라진 허가 비율: 병원 0.21% < 미용 0.32% < 위탁관리 0.42% (운송 1.46%)
 
@@ -100,8 +120,10 @@ def rank(pid):
 REG = "groups.json"   # data/ 안의 묶음 기록 (가게 자료 파일이 아니다)
 NOTE = ("가게 묶음 번호 기록(tools/link.py). 줄마다 [마지막으로 본 날, 대표 번호, 같은 가게의 다른 번호...], 최근 것부터. "
         "'묶음'은 오늘 묶음과 자료에서 빠진 지난 묶음: 가게가 돌아오면 같은 대표 번호로 다시 묶고, 허가 하나가 사라지면 남은 묶음에 별칭으로 붙인다. "
-        "'갈라진_묶음'은 남은 기록이 서로 다른 가게로 갈라졌거나 남은 기록이 모두 마지막으로 본 상호와 달라진 지난 묶음(이름이 바뀌거나 팔리거나 옮긴 가게). "
-        "줄 끝 목록은 갈라질 때 이미 자료에서 빠져 있던 번호(그 기록이 나중에 옛 상호가 아닌 이름으로, 또는 상호를 모른 채 나타나면 뺀다), 그 뒤 사전은 이름이 바뀌어 갈라졌을 때 바뀌기 전 상호: "
+        "'갈라진_묶음'은 남은 기록이 서로 다른 가게로 갈라졌거나 남은 기록의 전부나 일부가 마지막으로 본 상호와 달라진 지난 묶음(이름이 바뀌거나 팔리거나 옮긴 가게). "
+        "줄 끝 목록은 갈라질 때 이미 자료에서 빠져 있던 번호(그 기록이 나중에 옛 상호가 아닌 이름으로, 또는 상호를 모른 채 나타나면 뺀다), 그 뒤 사전은 그 줄의 기록 이름이 바뀌었을 때(갈라진 날이나 그 뒤) 바뀌기 전 상호"
+        "(그 기록은 옛 상호로 돌아오기 전에는 같은 줄의 다른 번호와 이름이 닮아도 한 묶음에 넣지 않고(이름이 바뀐 기록끼리는 지금 상호가 같은 가게로 보일 때만 묶는다), "
+        "문 닫은 뒤에도 마지막으로 본 상호로 그렇게 보며, 떼어 둔 짝이 남아 있는 동안은 줄의 날을 새로 적는다): "
         "갈라진 동안은 지도에 없는 번호를 어느 가게에도 붙이지 않고(대표 번호를 되찾는 데만 쓴다. 갈라진 날 상호 그대로 남은 가게가 있고 다른 쪽마다 이름이 바뀐 기록이 있거나 모두 상호 그대로면 "
         "그 가게(여럿이면 기록이 가장 많은 가게)에 그날 빠져 있던 번호를 붙여, 그 가게의 '묶음' 줄이 이어 간다), 갈라질 때 있던 기록이 모두 돌아와 "
         "다시 한 가게가 되면(이름이 바뀌어 갈라졌으면 옛 상호로 돌아오면) 아물어 그 번호들을 다시 붙인다. 지난 묶음은 1년 동안 기억하고, 오늘 묶음과 번호가 겹칠 수 있다. "
@@ -212,8 +234,10 @@ def remember(places, prev, today, keep_days=365, split=(), names=None):
     '갈라진_묶음'은 그 가운데 남은 기록이 서로 다른 가게로 갈라진 묶음(이름이 바뀌거나 팔리거나 옮긴 가게: link 가 split 에 넣어 준 것과,
     지도에 실린 기록이 오늘 서로 다른 가게에 든 것), 줄 끝에 갈라질 때 이미 자료에서 빠져 있던 번호 목록과, 이름이 바뀌어 갈라졌으면
     바뀌기 전 상호(link 가 split 사전에 넣어 준 것)를 단다. 한 번 갈라지면 오늘 묶음 하나에 통째로 다시 들어가거나 잊을 때까지 그대로 둔다
-    (바뀌기 전 상호는 처음 갈라진 날 것 그대로. 빠져 있던 번호는 그 기록이 마지막으로 본 상호가 아닌 이름으로(상호를 모르면 그대로) 나타나면 뺀다:
+    (바뀌기 전 상호는 처음 적은 것 그대로 두고, 갈라진 뒤 다른 기록의 이름이 바뀌면 그 기록의 것을 더한다. 빠져 있던 번호는 그 기록이 마지막으로 본 상호가 아닌 이름으로(상호를 모르면 그대로) 나타나면 뺀다:
     다른 가게일 수 있어 그다음부터는 아물 때 그 기록도 있어야 한다. 옛 상호 그대로 돌아왔으면 두어, 돌아왔다가 다시 문 닫아도 아문다).
+    바뀌기 전 상호를 단 줄은 이름이 바뀐 기록(옛 상호로 안 돌아옴)이 오늘 자료에 있고 그 줄의 다른 번호가 오늘 자료나 오늘 묶음(별칭 포함)에
+    있으면 날을 오늘로 새로 적는다(link 가 둘을 떼어 두는 근거라, 둘 다 있는 동안 1년이 지나도 잊지 않게).
     '상호'는 기록에 든 번호마다 마지막으로 본 상호: 오늘 자료에 있으면 오늘 상호, 없으면 names(어제까지 마지막으로 본 상호)에서 이어 적는다.
     지난 묶음은 keep_days 동안 기억하고, 그래서 오늘 묶음과 번호가 겹칠 수 있다."""
     groups = sorted({tuple(p["ids"]) for p in places if p.get("ids")})
@@ -230,15 +254,21 @@ def remember(places, prev, today, keep_days=365, split=(), names=None):
         ids, seen, cut, gone, was = _entry(e)
         if not ids or set.intersection(*(home[i] for i in ids)):
             continue   # 오늘 묶음 하나에 통째로 들어 있음(갈라졌던 묶음도 다시 합쳐지면 여기서 끝난다)
-        if (seen or today) < limit:
-            continue   # 1년 넘게 못 본 묶음은 잊는다
+        add = split.get(tuple(ids)) if isinstance(split, dict) else None   # 오늘 이름이 바뀐 기록의 바뀌기 전 상호(link)
         if not cut and (tuple(ids) in split or len({shop[i] for i in ids if i in shop}) >= 2):
             cut, gone = True, tuple(i for i in ids if i not in here)   # 오늘 갈라짐: 지금 자료에 없는 번호를 적어 둔다(아물 때 다시 붙일 번호)
-            was = split.get(tuple(ids)) or {} if isinstance(split, dict) else {}
+            was = add or {}
         elif cut:
             # 갈라질 때 빠져 있던 번호가 오늘 마지막으로 본 상호가 아닌 이름으로(상호를 모르면 그대로) 나타났으면 다른 가게일 수 있어 뺀다.
             # 옛 상호 그대로 돌아왔으면 둔다(12-11 밤 6차 품질 검증: 돌아왔다가 다시 문 닫으면 영영 안 아물었다)
             gone = tuple(i for i in gone if i not in rec or (i in (names or {}) and not renamed(rec[i], names[i])))
+            if add:
+                was = {**add, **was}   # 갈라진 뒤 이름이 바뀐 기록도 바뀌기 전 상호를 적는다(먼저 적은 것은 그대로)
+        if cut and was:
+            if any(y in rec or home.get(y) for x, y in _apart(ids, was, rec, names)):
+                seen = today   # 팔린 기록과 떼어 둘 짝이 오늘도 있는(자료나 오늘 묶음에) 동안은 떼어 둔 것을 잊지 않게 날을 새로 적는다
+        if (seen or today) < limit:
+            continue   # 1년 넘게 못 본 묶음은 잊는다
         if cut:
             cut_out.append([seen or today, *ids, list(gone), dict(was)])
         else:
@@ -258,12 +288,35 @@ def link(places, prev=(), split=None, before=None):
     prev 는 지난 묶음 기록(previous), 최근 것부터. 번호 목록만 줘도 된다(날·갈라짐 없이).
     split 에 사전을 주면 오늘 갈라진 것으로 본 지난 묶음 → 이름이 바뀌어 갈라졌으면 바뀌기 전 상호({} 면 서로 다른 가게로 갈라짐)를
     넣어 준다(remember 가 기억하게, 집합을 주면 묶음만). 아문 묶음은 넣지 않는다.
-    before 는 번호마다 마지막으로 본 상호(names): 지난 묶음에서 오늘 자료에 남은 기록이 모두 그사이 이름이 바뀌었으면
-    (팔린 가게만 남고 나머지가 빠진 날, 며칠 빠졌다가 새 이름으로 돌아온 날, 좌표 없이 남은 채 팔린 날) 같은 가게인지 알 수 없어 갈라진 것으로 본다.
+    before 는 번호마다 마지막으로 본 상호(names): 지난 묶음에서 오늘 자료에 남은 기록 가운데 하나라도 그사이 이름이 바뀌었으면(팔림. 팔린 가게만 남고
+    나머지가 빠진 날, 며칠 빠졌다가 새 이름으로 돌아온 날, 좌표 없이 남은 채 팔린 날도) 그 묶음은 갈라진 것으로 본다(아래 떼어 두기).
     또 오늘 처음 갈라진 묶음에서 남은 기록이 모두 상호 그대로인 가게(이름 그대로인 쪽 가운데 기록이 가장 많은 쪽, 같으면 오래 가는 허가가 있는 쪽)가
     이어 가는 것으로 보고 지금 빠져 있는 번호(문 닫은 대표 등)를 그 가게에 붙인다. 이름이 바뀐 기록이 든 쪽(팔린 가게)에는 안 붙인다
-    (대표 병원이 먼저 문을 닫고 남은 호텔 하나만 팔린 경우: 12-11 밤 5차 충돌 검증 재현)."""
+    (대표 병원이 먼저 문을 닫고 남은 호텔 하나만 팔린 경우: 12-11 밤 5차 충돌 검증 재현).
+    지난 묶음의 기록 가운데 하나라도 마지막으로 본 상호와 달라졌으면(팔림) 그 묶음은 오늘 갈라진 것으로 보고, 이름이 바뀐 기록은 오늘 같은 가게로
+    보여도(세 글자 이상 앞부분이 같음) 그 묶음의 나머지 기록과 한 묶음에 넣지 않는다(둘 다와 닮은 세 번째 기록을 거쳐도). 옛 상호로 돌아오기 전에는
+    다음 날부터도 그렇고(바뀌기 전 상호를 갈라진 묶음에 적어 둠), 그 묶음의 문 닫은 번호도 이름이 바뀐 기록이 든 묶음에는 안 붙인다.
+    이미 갈라진 묶음에서 다른 기록의 이름이 바뀌어도 같다(하루 이름이 깜빡여 갈라진 다음 날 다른 기록이 팔린 경우). 이름이 바뀐 기록끼리는
+    지금 상호가 같은 가게로 보일 때만(핵심이 같거나 표기만 다름) 한 묶음에 넣는다(함께 팔린 허가).
+    묶여 있는 동안 마지막으로 본 상호가 새 이름으로 덮여, 옛 기록이 문 닫으면 새 주인이 그 번호를 읽었다(12-12 8차 품질 검증: 병원이 열린 채 미용실만 팔린 순서)."""
     prev = [_entry(e) for e in prev]
+    rec = {p["id"]: p for p in places}
+    # 떼어 둘 짝(_apart): 이름이 바뀐(팔린) 기록 ↔ 같은 지난 묶음의 나머지 번호(문 닫은 번호·상호를 모르는 기록까지)와, 새 상호가 다른 가게로
+    # 보이는 다른 팔린 기록. 갈라진 묶음은 바뀌기 전 상호로
+    # 돌아오기 전까지, 아직 안 갈라진 묶음은 오늘 마지막으로 본 상호와 달라진 기록이 있을 때(그 묶음은 오늘 갈라짐: fresh 에 바뀌기 전 상호)
+    apart_pairs, fresh = set(), {}
+    for S, day, cut, gone0, was in prev:
+        # 이미 갈라진 묶음도 바뀌기 전 상호가 안 적힌 기록의 이름이 오늘 바뀌었으면 똑같이 본다(하루 이름이 깜빡여 갈라진 다음 날
+        # 다른 기록이 팔리면, 바뀌기 전 상호에 깜빡인 기록만 적혀 있어 팔린 기록을 옛 짝과 묶었다: 12-12 9차 모의)
+        new = {x: before[x] for x in S if x not in was and x in rec and x in before and renamed(rec[x], before[x])} if before else {}
+        if new:
+            fresh[tuple(S)] = new
+        pairs = _apart(S, {**new, **was}, rec, before)
+        apart_pairs.update(pairs)
+        apart_pairs.update((y, x) for x, y in pairs)
+    no = collections.defaultdict(set)   # 번호 → 같은 묶음에 넣지 않을 번호
+    for x, y in apart_pairs:
+        no[x].add(y)
     buckets = collections.defaultdict(list)
     for i, p in enumerate(places):
         if p["kind"] == "tour": continue
@@ -273,13 +326,30 @@ def link(places, prev=(), split=None, before=None):
         while parent[x] != x:
             parent[x] = parent[parent[x]]; x = parent[x]
         return x
+    ban = {i: {p["id"]} for i, p in enumerate(places) if p["id"] in no}   # 묶음 뿌리 → 그 묶음에 든, 떼어 둘 짝이 있는 번호
+    def join(a, b):   # 떼어 둘 짝이 한 묶음에 들게 되는 잇기는 하지 않는다(둘 다와 닮은 세 번째 기록을 거쳐도)
+        a, b = find(a), find(b)
+        if a == b:
+            return
+        A, B = ban.get(a), ban.get(b)
+        if A and B and any(y in B for x in A for y in no[x]):
+            return
+        if A:
+            ban[b] = A | B if B else A
+        parent[a] = b
+    weak = []
     for idx in buckets.values():
         if len(idx) < 2: continue
         cs = [core(places[i]["name"]) for i in idx]
         for a in range(len(idx)):
             for b in range(a + 1, len(idx)):
                 if same(places[idx[a]], places[idx[b]], cs[a], cs[b]):
-                    parent[find(idx[a])] = find(idx[b])
+                    if cs[a] == cs[b]:
+                        join(idx[a], idx[b])
+                    else:
+                        weak.append((idx[a], idx[b]))
+    for a, b in weak:   # 앞부분만 같은 잇기는 핵심이 같은 잇기 뒤에: 떼어 둔 양쪽과 다 닮은 기록은 핵심이 같은 쪽에 든다
+        join(a, b)
     comps = collections.defaultdict(list)
     for i in range(len(places)):
         comps[find(i)].append(i)
@@ -288,7 +358,6 @@ def link(places, prev=(), split=None, before=None):
     lat = [sorted(places[i]["id"] for i in mem if places[i].get("lat")) for mem in comps]
     where = {pid: c for c, ids in enumerate(lat) for pid in ids}   # 지도에 실린 번호 → 묶음
     near = {places[i]["id"]: c for c, mem in enumerate(comps) if lat[c] for i in mem}   # 지도에 실린 묶음의 좌표 없는 기록까지
-    rec = {p["id"]: p for p in places}
     alias, saw, taken = collections.defaultdict(set), collections.defaultdict(list), set()
     def lumps(xs):   # 이름이 서로 이어지는(같은 가게로 보이는) 덩어리 수
         left, n = list(xs), 0
@@ -301,8 +370,8 @@ def link(places, prev=(), split=None, before=None):
                     left.remove(y)
                     todo.append(y)
         return n
-    def alike(x, y):
-        return same(rec[x], rec[y], core(rec[x]["name"]), core(rec[y]["name"]))
+    def alike(x, y):   # 떼어 둔 짝은 지도 밖 기록끼리도 같은 가게가 아니다
+        return (x, y) not in apart_pairs and same(rec[x], rec[y], core(rec[x]["name"]), core(rec[y]["name"]))
     def stay(on, here):
         """오늘 처음 갈라진 묶음에서 이어 가는 쪽 {번호}: 남은 기록이 모두 마지막으로 본 상호 그대로인 가게 가운데 기록이 가장 많은 쪽
         (같으면 오래 가는 허가가 있는 쪽). 이름이 바뀐 기록이 든 쪽(팔린 가게)은 안 고른다. 다른 쪽에 이름을 모르는 기록만 있거나,
@@ -335,25 +404,23 @@ def link(places, prev=(), split=None, before=None):
         # 지도 쪽 기록과 이름까지 달라졌으면(이름이 바뀌거나 팔린 가게). 좌표만 잃고 이름이 같으면 갈라진 것이 아니다.
         # 지도에 실린 기록이 하나도 없는 날은 남은 기록끼리 이름이 서로 다른 가게로 나뉘었으면(좌표 없이 남은 채 하나만 팔림)
         # 갈라진 것으로 본다(12-11 밤 6차 작은 세계 탐색: 그날 넘어가면 마지막 상호가 새 이름으로 적혀 다음 날 옛 짝 번호가 붙었다).
-        apart = len(hit) >= 2 or any(
+        # 오늘 마지막으로 본 상호와 달라진 기록이 든 묶음(fresh)도 갈라진 것이다(팔린 가게: 이름 그대로인 쪽이 있으면 그쪽이 이어 간다).
+        apart = tuple(S) in fresh or len(hit) >= 2 or any(
             not any(alike(x, y) for y in on)
             for x in here if hit and x not in near) or (not hit and lumps(here) >= 2)
         back = all(i in rec for i in S if i not in gone0)   # 갈라질 때 있던 기록이 모두 오늘 자료에 있음
-        moved, keep = {}, set()
+        keep = set()
         if cut:   # 갈라졌던 묶음은 다시 한 가게가 되면 아문다(하루 이름이 깜빡였던 경우 등). 갈라질 때 있던 기록 가운데 하나라도 아직 없으면
             # (문 닫음·빠짐) 떠난 쪽이 닫은 것일 수 있어 아물지 않는다
-            if was:   # 이름이 바뀌어 갈라졌으면: 바뀌었던 기록이 모두 옛 상호로 돌아왔을 때만(새 이름 그대로인 팔린 가게 하나에는 안 붙인다)
-                cut = not (not apart and back and hit and all(x in rec and not renamed(rec[x], n) for x, n in was.items()))
+            if was:   # 이름이 바뀌어 갈라졌으면: 바뀌었던 기록이 모두 옛 상호로 돌아왔을 때만(새 이름 그대로인 팔린 가게 하나에는 안 붙인다).
+                # 지도에 실린 기록이 없으면 아물어도 붙일 곳이 없다(아래 if not hit)
+                cut = not (not apart and back and all(x in rec and not renamed(rec[x], n) for x, n in was.items()))
             else:     # 서로 다른 가게로 갈라졌으면: 지도에 남은 기록 둘 이상이 다시 한 가게가 됐을 때만
                 cut = not (not apart and back and len(on) >= 2)
-        elif apart:
+        elif apart:   # 팔린 가게만 남고 나머지가 빠진 날, 며칠 빠졌다 새 이름으로 돌아온 날, 좌표 없이 남은 채 팔린 날도 여기(fresh)
             cut, keep = True, stay(on, here)
-        elif before and here:   # 남은 기록(지도 밖 포함)이 모두 마지막으로 본 상호와 달라졌으면(팔린 가게만 남고 나머지가 빠진 날,
-            # 며칠 빠졌다 새 이름으로 돌아온 날, 좌표 없이 남은 채 팔린 날) 같은 가게인지 모른다
-            moved = {x: before[x] for x in here if x in before and renamed(rec[x], before[x])}
-            cut = len(moved) == len(here)
-        if cut and isinstance(split, dict):
-            split[tuple(S)] = moved if moved and len(moved) == len(here) else {}
+        if cut and isinstance(split, dict):   # 이름이 바뀌어 갈라졌으면 그 기록의 바뀌기 전 상호
+            split[tuple(S)] = fresh.get(tuple(S), {})
         elif cut and split is not None:
             split.add(tuple(S))
         if not hit:
@@ -369,6 +436,9 @@ def link(places, prev=(), split=None, before=None):
         else:
             (c,) = hit
             gone = {i for i in S if i not in where and i not in taken}   # 지도에 없는 번호는 남은 묶음에 별칭으로. 한 번호는 한 묶음에만(먼저 본 최근 기록이 이긴다)
+        if any(i in no for i in gone):   # 떼어 둔 짝(팔린 기록)이 든 묶음에는 그 짝의 옛 번호를 안 붙인다(다른 기록을 거쳐 이어진 묶음이라도)
+            mine = {places[j]["id"] for j in comps[c]}
+            gone = {i for i in gone if not no[i] & mine}
         alias[c].update(gone)
         taken |= gone
     n = 0

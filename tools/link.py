@@ -122,11 +122,11 @@ NOTE = ("가게 묶음 번호 기록(tools/link.py). 줄마다 [마지막으로 
         "'묶음'은 오늘 묶음과 자료에서 빠진 지난 묶음: 가게가 돌아오면 같은 대표 번호로 다시 묶고, 허가 하나가 사라지면 남은 묶음에 별칭으로 붙인다. "
         "'갈라진_묶음'은 남은 기록이 서로 다른 가게로 갈라졌거나 남은 기록의 전부나 일부가 마지막으로 본 상호와 달라진 지난 묶음(이름이 바뀌거나 팔리거나 옮긴 가게). "
         "줄 끝 목록은 갈라질 때 이미 자료에서 빠져 있던 번호(그 기록이 나중에 옛 상호가 아닌 이름으로, 또는 상호를 모른 채 나타나면 뺀다), 그 뒤 사전은 그 줄의 기록 이름이 바뀌었을 때(갈라진 날이나 그 뒤) 바뀌기 전 상호"
-        "(그 기록은 옛 상호로 돌아오기 전에는 같은 줄의 다른 번호와 이름이 닮아도 한 묶음에 넣지 않고(이름이 바뀐 기록끼리는 지금 상호가 같은 가게로 보일 때만 묶고, 다른 기록이 떼어 둔 양쪽과 똑같이 닮으면 그 양쪽과는 바로 잇지 않는다), "
+        "(그 기록은 옛 상호로 돌아오기 전에는 같은 줄의 다른 번호와 이름이 닮아도 한 묶음에 넣지 않고(이름이 바뀐 기록끼리는 지금 상호가 같은 가게로 보일 때만 묶고, 다른 기록이 떼어 둔 양쪽과 똑같이 닮으면 그 양쪽과는 바로 잇지 않으며, 같은 기록과 떼어 둔 두 묶음도 지난 묶음에 함께 든 적이 없으면 바로 잇지 않는다), "
         "문 닫은 뒤에도 마지막으로 본 상호로 그렇게 보며, 떼어 둔 짝의 어느 한쪽이라도 남아 있는 동안은 줄의 날을 새로 적는다): "
         "갈라진 동안은 지도에 없는 번호를 어느 가게에도 붙이지 않고(대표 번호를 되찾는 데만 쓴다. 갈라진 날 상호 그대로 남은 가게가 있고 다른 쪽마다 이름이 바뀐 기록이 있거나 모두 상호 그대로면 "
         "그 가게(여럿이면 기록이 가장 많은 가게)에 그날 빠져 있던 번호를 붙여, 그 가게의 '묶음' 줄이 이어 간다), 갈라질 때 있던 기록이 모두 돌아와 "
-        "다시 한 가게가 되면(이름이 바뀌어 갈라졌으면 옛 상호로 돌아오면) 아물어 그 번호들을 다시 붙인다. 지난 묶음은 1년 동안 기억하고(1년이 지나도 번호가 하나라도 오늘 있으면 잊지 않음), 오늘 묶음과 번호가 겹칠 수 있다. "
+        "다시 한 가게가 되면(이름이 바뀌어 갈라졌으면 옛 상호로 돌아오면) 아물어 그 번호들을 다시 붙인다. 지난 묶음은 1년 동안 기억하고(1년이 지나도 번호가 하나라도 오늘 있으면 잊지 않고 날을 새로 적음), 오늘 묶음과 번호가 겹칠 수 있다. "
         "'상호'는 기록에 든 번호마다 마지막으로 본 상호(자료에서 빠지거나 좌표를 잃은 날에도 이어 적음): 그사이 이름이 바뀐(팔린) 기록을 알아보는 데 쓴다.")
 
 def _day(s):
@@ -240,9 +240,10 @@ def remember(places, prev, today, keep_days=365, split=(), names=None):
     오늘 자료나 오늘 묶음(별칭 포함)에 있으면 날을 오늘로 새로 적는다(link 가 둘을 떼어 두는 근거라, 한쪽이 1년 넘게 쉬었다 돌아와도
     잊지 않게: 12-12 9차 품질 검증 — 옛 짝이 1년 넘게 빠졌다 돌아오면 잊고 다시 묶었고, 팔린 쪽이 쉬는 동안의 날 새로 적기는 시험이 안 지켰다).
     '상호'는 기록에 든 번호마다 마지막으로 본 상호: 오늘 자료에 있으면 오늘 상호, 없으면 names(어제까지 마지막으로 본 상호)에서 이어 적는다.
-    지난 묶음은 keep_days 동안 기억하고, 그 뒤에도 번호가 하나라도 오늘 자료나 오늘 묶음(별칭 포함)에 있으면 날은 그대로 둔 채 기억한다
+    지난 묶음은 keep_days 동안 기억하고, 그 뒤에도 번호가 하나라도 오늘 자료나 오늘 묶음(별칭 포함)에 있으면 잊지 않고 날을 오늘로 새로 적는다
     (12-12 10차 작은 세계: 이름이 다시 같아져 떼어 둘 짝이 없어진 갈라진 줄을 1년 뒤 잊어, 남은 쪽이 팔린 날 돌아온 옛 짝과 다시 묶었다.
-    날을 새로 적지 않아 줄 날짜와 최근 것부터의 줄 순서는 그대로다). 그래서 오늘 묶음과 번호가 겹칠 수 있다."""
+    11차는 날을 그대로 두어 그 뒤 번호가 모두 하루만 빠져도 잊었다: 11차 품질 재검증. 날을 새로 적는 것은 1년이 지난 줄만이라
+    1년 안의 줄 날짜와 순서는 그대로). 그래서 오늘 묶음과 번호가 겹칠 수 있다."""
     groups = sorted({tuple(p["ids"]) for p in places if p.get("ids")})
     home = collections.defaultdict(set)
     for t in groups:
@@ -270,8 +271,10 @@ def remember(places, prev, today, keep_days=365, split=(), names=None):
         if cut and was:
             if any(i in rec or home.get(i) for pair in _apart(ids, was, rec, names) for i in pair):
                 seen = today   # 떼어 둘 짝 가운데 한쪽이라도 오늘 있는(자료나 오늘 묶음에) 동안은 떼어 둔 것을 잊지 않게 날을 새로 적는다
-        if (seen or today) < limit and not any(i in rec or home.get(i) for i in ids):
-            continue   # 1년 넘게 못 본 묶음은 잊되, 번호 하나라도 오늘 있으면(자료나 오늘 묶음에) 날은 그대로 두고 기억한다
+        if (seen or today) < limit:
+            if not any(i in rec or home.get(i) for i in ids):
+                continue   # 1년 넘게 못 본 묶음은 잊는다(번호가 하나도 오늘 자료나 오늘 묶음에 없을 때)
+            seen = today   # 번호가 하나라도 오늘 있으면 잊지 않고 날을 새로 적어, 그 뒤 번호가 모두 하루 빠져도 다시 1년을 기억한다
         if cut:
             cut_out.append([seen or today, *ids, list(gone), dict(was)])
         else:
@@ -304,6 +307,10 @@ def link(places, prev=(), split=None, before=None):
     묶여 있는 동안 마지막으로 본 상호가 새 이름으로 덮여, 옛 기록이 문 닫으면 새 주인이 그 번호를 읽었다(12-12 8차 품질 검증: 병원이 열린 채 미용실만 팔린 순서).
     떼어 둔 양쪽과 똑같이 닮은 기록(양쪽과 다 앞부분만 닮았거나 양쪽과 다 핵심이 같음)은 그 양쪽과 바로 잇지 않고(어느 가게 것인지 모른다.
     바로 닿은 잇기만 끊어, 한쪽과만 닮은 다른 기록을 거치면 그쪽에 든다: 12-12 10차 품질 재검증 — 이름 넷이 가지를 친 드문 모양),
+    같은 기록과 따로 떼어 둔 두 묶음은(그 기록이 오늘 없거나 이름이 딴판으로 바뀌었어도) 지난 묶음 줄에 함께 든 적이 없으면 바로 잇지 않고
+    (서로 다른 팔림으로 같은 기록에서 떨어진 둘은 같은 주인인지 모른다: 12-12 11차 품질 재검증 — 택시가 팔린 뒤 옛 가게가 낸 호텔이,
+    옛 미용실이 팔린 것으로 보인 날 새 주인 택시와 묶였다. 12차 첫판은 그 미용실이 오늘 닮은 기록으로 있을 때만 봐서, 미용실이 문 닫거나
+    딴판 이름으로 팔리면 묶었다),
     잇기는 번호 순서로 해 자료 순서와 상관없이 같은 결과를 낸다(12-12 9차 품질 검증: 자료 순서에 따라 앞에 온 쪽에 붙었다)."""
     prev = [_entry(e) for e in prev]
     rec = {p["id"]: p for p in places}
@@ -320,6 +327,10 @@ def link(places, prev=(), split=None, before=None):
         pairs = _apart(S, {**new, **was}, rec, before)
         apart_pairs.update(pairs)
         apart_pairs.update((y, x) for x, y in pairs)
+    rows_of = collections.defaultdict(set)   # 번호 → 그 번호가 든 지난 묶음 줄(한 줄에 함께 든 기록은 그때 한 가게였다)
+    for k, e in enumerate(prev):
+        for i in e[0]:
+            rows_of[i].add(k)
     no = collections.defaultdict(set)   # 번호 → 같은 묶음에 넣지 않을 번호
     for x, y in apart_pairs:
         no[x].add(y)
@@ -361,10 +372,22 @@ def link(places, prev=(), split=None, before=None):
         nb = collections.defaultdict(set)
         for a, b in edges:
             nb[a].add(b); nb[b].add(a)
+        rows_in = collections.defaultdict(set)   # 묶음 뿌리 → 그 묶음 기록이 든 지난 묶음 줄
+        for i, p in enumerate(places):
+            if p["id"] in rows_of:
+                rows_in[find(i)] |= rows_of[p["id"]]
         for a, bs in nb.items():
             ra = find(a)
-            tops = [r for r in {find(b) for b in bs} - {ra} if not clash(ra, r)]
+            roots = {find(b) for b in bs} - {ra}
+            tops = [r for r in roots if not clash(ra, r)]
             both = {r for r in tops for t in tops if r != t and clash(r, t)}
+            # 제 묶음과 떼어 둔 번호(s)와 따로 떼어 둔 번호가 든 묶음(t)도, 지난 묶음 줄에 함께 든 적이 없으면 잇지 않는다: 서로 다른
+            # 팔림으로 s 와 떨어진 둘은 같은 주인인지 모른다(12-12 11차 품질 재검증: 택시가 팔린 뒤 옛 가게가 낸 호텔이, 옛 미용실이 팔린
+            # 것으로 보인 날 새 주인 택시와 묶였다). s 는 오늘 없거나 딴판 이름이어도 본다(12차 첫판은 s 가 오늘 닮은 기록일 때만 봐서
+            # 미용실이 문 닫거나 딴판 이름으로 팔리면 묶었다: 시험 155). 함께 든 적이 있으면(갈라진 줄도 셈) 그 줄에서 같은 쪽에 있던
+            # 짝이라 잇는다(시험 135·150·153)
+            mine = {s for x in ban.get(ra, ()) for s in no[x]}
+            both |= {t for t in tops if not rows_in[ra] & rows_in[t] and any(mine & no[x] for x in ban.get(t, ()))}
             out.update(e for b in bs if find(b) in both for e in ((a, b), (b, a)))
         return out
     # 잇기는 번호 순서로 한다: 떼어 둘 짝이 있으면 먼저 이은 쪽이 이겨, 자료 순서가 바뀌면 결과가 갈렸다(12-12 9차 품질 검증)

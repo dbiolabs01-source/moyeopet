@@ -705,6 +705,24 @@ ok(got == [(["boarding-149", "exhibition-156"], ["transport-149", "transport-156
 ps, reg = walk(base49 + [([P("grooming-149", "grooming", "온더도그택시애견미용"), B49, T49s], "2026-12-15")])
 ok(ids_of(ps, "boarding-149") is None and ids_of(ps, "transport-149") is None, "157 옛 미용실이 호텔·택시와 다 앞부분이 닮은 이름으로 팔린 날도 호텔과 새 주인 택시는 안 묶음")
 
+# 함께 든 줄은 묶음째 센다(12차 품질 재검증): 미용실이 팔린 날 옛 가게(병원·호텔)는 지난 줄에 함께 들었으니, 병원과 핵심이 같은 새 카페가
+# 있어도 자료 순서와 상관없이 함께 묶는다(변이 X1: 줄을 핵심 잇기 전에 한 번만 세면 병원·카페 순서에서 호텔을 뗐다)
+H58, G58, B58 = P("hospital-158", "hospital", "구름빛동물병원"), P("grooming-158", "grooming", "구름빛애견미용"), P("boarding-158", "boarding", "구름빛나펫호텔")
+Gs58, E58 = P("grooming-158", "grooming", "구름빛나라애견미용"), P("exhibition-158", "exhibition", "구름빛애견카페")
+got = []
+for d2 in ([H58, Gs58, B58, E58], [E58, H58, Gs58, B58]):
+    ps, reg = walk([([H58, G58, B58], "2026-12-11"), (d2, "2026-12-12")])
+    got.append(ids_of(ps, "boarding-158"))
+ok(got == [["hospital-158", "boarding-158", "exhibition-158"]] * 2,
+   "158 미용실이 팔린 날 옛 가게의 병원·호텔은 병원과 핵심이 같은 새 카페가 있어도 자료 순서와 상관없이 함께 묶음")
+# 주소가 가려져 좌표로만 이어진 호텔도 묶음째 본다(변이 X3: 호텔–새 카페 두 기록끼리만 보면 함께 든 줄이 없어 같은 주인 호텔을 뗐다)
+Q59 = lambda i, kind, name, lat, lng, addr: {"id": i, "kind": kind, "name": name, "addr": addr, "tel": "", "lat": lat, "lng": lng}
+H59, G59 = Q59("hospital-159", "hospital", "구름빛동물병원", 37.5, 127.0, A), Q59("grooming-159", "grooming", "구름빛애견미용", 37.6, 127.1, A)
+B59, E59 = Q59("boarding-159", "boarding", "구름빛나펫호텔", 37.6, 127.1, "서울특별시 강남구 ***"), Q59("exhibition-159", "exhibition", "구름빛애견카페", 37.6, 127.1, A)
+ps, reg = walk([([H59, G59, B59], "2026-12-11"), ([H59, dict(G59, name="구름빛나라애견미용"), B59, E59], "2026-12-12")])
+ok(ids_of(ps, "boarding-159") == ["hospital-159", "boarding-159", "exhibition-159"],
+   "159 미용실이 팔린 날 주소가 가려져 좌표로만 이어진 옛 가게 호텔도 병원·새 카페와 묶음")
+
 # 기록 파일이 없거나 깨졌을 때
 with tempfile.TemporaryDirectory() as d:
     json.dump([{"id": "hospital-60", "ids": ["hospital-60", "grooming-60"]}, {"id": "grooming-60", "ids": ["hospital-60", "grooming-60"]}],

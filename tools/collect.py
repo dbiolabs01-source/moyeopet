@@ -209,7 +209,8 @@ def old_rows(pick):
 def build():
     """data/raw 의 원본만으로 화면용 데이터를 다시 만든다 (다시 받지 않음)."""
     import enrich, link
-    prev = link.previous(os.path.join(ROOT, "data"))   # 지난 묶음 기록 [(ids, 마지막으로 본 날)] (덮어쓰기 전에 읽는다)
+    prev = link.previous(os.path.join(ROOT, "data"))   # 지난 묶음 기록 [(ids, 마지막으로 본 날, 갈라짐, 갈라질 때 빠져 있던 번호, 바뀌기 전 상호)] (덮어쓰기 전에 읽는다)
+    before = link.names(os.path.join(ROOT, "data"))   # 어제 지도에 실린 기록의 상호(하루 사이 이름이 바뀐 기록을 알아보려고)
     places = []
     for kind in MOIS:
         raw = load_raw(kind)
@@ -230,7 +231,8 @@ def build():
         places += old_rows(lambda i: i.startswith("cul-"))
         cul = []
     stat = enrich.enrich(places, cul)
-    groups = link.link(places, [ids for ids, _ in prev])
+    split = {}   # 오늘 갈라진 것으로 본 지난 묶음 → 이름이 바뀌어 갈라졌으면 바뀌기 전 상호(link 가 채우고 remember 가 기억한다)
+    groups = link.link(places, prev, split=split, before=before)
     for p in places:  # 화면에서 안 쓰는 칸은 뺀다
         p.pop("opened", None); p.pop("src", None)
     json.dump(places, open(os.path.join(RAW, "places.json"), "w", encoding="utf-8"),
@@ -244,18 +246,12 @@ def build():
         json.dump(rows, open(os.path.join(web, kind + ".json"), "w", encoding="utf-8"),
                   ensure_ascii=False, separators=(",", ":"))
     kst = time.gmtime(time.time() + 9 * 3600)   # 어디서 돌든 한국 시간으로 적는다
-    reg = link.remember(places, prev, time.strftime("%Y-%m-%d", kst))
-    tmp = os.path.join(web, link.REG + ".tmp")   # 쓰다 끊겨도 어제 기록이 남게, 다 쓴 뒤에 바꿔 넣는다
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump({"설명": "가게 묶음 번호 기록(tools/link.py). 줄마다 [마지막으로 본 날, 대표 번호, 같은 가게의 다른 번호...], 최근 것부터. "
-                           "오늘 묶음과, 자료에서 빠졌거나 잠깐 갈라진 지난 묶음(1년 동안 기억)을 함께 적어 후기·사장님 정보가 끊기지 않게 한다. "
-                           "지난 묶음 줄은 오늘 묶음과 번호가 겹칠 수 있다.",
-                   "묶음": reg}, fh, ensure_ascii=False, separators=(",", ":"))
-    os.replace(tmp, os.path.join(web, link.REG))
+    reg = link.remember(places, prev, time.strftime("%Y-%m-%d", kst), split=split)
+    link.save(web, reg)   # 쓰다 끊겨도 어제 기록이 남게, 다 쓴 뒤에 바꿔 넣는다
     now = {tuple(p["ids"]) for p in places if p.get("ids")}
     summary = {"만든시각": time.strftime("%Y-%m-%d %H:%M", kst), "합계": len(places), "지도에_실린_수": counts,
                "겸업묶음": groups, "묶음": len({tuple(p["ids"]) for p in places if p.get("ids") and p.get("lat")}),
-               "지난_묶음_기억": len(reg) - len(now), "보강": dict(stat)}
+               "지난_묶음_기억": len(reg["묶음"]) - len(now), "갈라진_묶음_기억": len(reg["갈라진_묶음"]), "보강": dict(stat)}
     json.dump(summary, open(os.path.join(web, "summary.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(json.dumps(summary, ensure_ascii=False, indent=1))
 

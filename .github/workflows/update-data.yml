@@ -81,18 +81,21 @@ jobs:
         run: |
           URL=$(python3 -c "import re;print(re.search(r'supabaseUrl:\s*\"([^\"]+)\"',open('config.js').read()).group(1))")
           KEY=$(python3 -c "import re;print(re.search(r'supabaseKey:\s*\"([^\"]+)\"',open('config.js').read()).group(1))")
-          curl -fsS -o /dev/null -w "서버 응답 %{http_code}\n" "$URL/rest/v1/reviews?select=id&limit=1" -H "apikey: $KEY"
+          curl -fsS --max-time 30 -o /dev/null -w "서버 응답 %{http_code}\n" "$URL/rest/v1/reviews?select=id&limit=1" -H "apikey: $KEY"
 
       - name: 이 장치가 60일 뒤에 꺼지지 않게 하기
-        # 깃허브는 공개 저장소에 60일 동안 활동이 없으면 예약 실행을 끈다.
+        # 깃허브 공식 안내: 공개 저장소에 60일 동안 활동이 없으면 예약 실행이 저절로 꺼진다.
+        #   https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows
         # 키가 없으면 자료 커밋이 없어서 2월 초에 꺼질 수 있고, 그러면 위의 서버 깨우기도 같이 멈춘다.
-        # 매번 이 장치를 '켜짐'으로 다시 설정하고, 마지막 커밋이 50일을 넘으면 기록 한 줄을 커밋한다.
-        # 앞 단계가 실패한 회차에도 돈다(컬렉사 거래소 서버 깨우기와 같은 방식).
+        # 마지막 커밋이 50일을 넘으면 기록 한 줄을 커밋한다(이쪽이 주된 막이).
+        # '켜짐' 다시 설정은 덤이다. 60일을 새로 세는지는 공식 안내에 없고, 실패해도 50일 검사는 계속한다.
+        # 앞 단계가 실패한 회차에도 돈다(컬렉사 거래소 서버 깨우기에서 가져온 방식).
         if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/update-data.yml/enable"
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/update-data.yml/enable" \
+            || echo "::warning::장치를 '켜짐'으로 다시 설정하지 못함(50일 검사는 계속함)"
           last=$(gh api "repos/$GITHUB_REPOSITORY/commits?per_page=1" --jq '.[0].commit.committer.date')
           age=$(( ( $(date -u +%s) - $(date -u -d "$last" +%s) ) / 86400 ))
           echo "마지막 커밋: ${age}일 전"

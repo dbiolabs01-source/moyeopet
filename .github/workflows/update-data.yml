@@ -1,6 +1,7 @@
 name: 업체 정보 매일 갱신
 
-# 매일 새벽 3시 30분(한국 시간)에 공공데이터를 새로 받아 화면 자료(data/*.json)를 고친다.
+# 매일 한 번 공공데이터를 새로 받아 화면 자료(data/*.json)를 고친다.
+# 예약은 새벽 3시 30분(한국 시간)이지만, 깃허브 사정으로 몇 시간씩 늦게 도는 날이 많다.
 # 공공데이터 키는 저장소 비밀값 DATA_GO_KR_KEY 에 있다. 키가 없거나 자료가 크게 줄면 올리지 않고 지난 자료를 둔다.
 # 같은 실행에서 수파베이스 서버도 깨운다(무료 서버는 일주일 동안 아무도 안 쓰면 잠든다).
 on:
@@ -9,7 +10,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: write   # 바뀐 자료 커밋, 그리고 50일마다 기록 한 줄 커밋
+  actions: write    # 이 장치를 '켜짐'으로 다시 설정
 
 concurrency:
   group: update-data
@@ -80,3 +82,25 @@ jobs:
           URL=$(python3 -c "import re;print(re.search(r'supabaseUrl:\s*\"([^\"]+)\"',open('config.js').read()).group(1))")
           KEY=$(python3 -c "import re;print(re.search(r'supabaseKey:\s*\"([^\"]+)\"',open('config.js').read()).group(1))")
           curl -fsS -o /dev/null -w "서버 응답 %{http_code}\n" "$URL/rest/v1/reviews?select=id&limit=1" -H "apikey: $KEY"
+
+      - name: 이 장치가 60일 뒤에 꺼지지 않게 하기
+        # 깃허브는 공개 저장소에 60일 동안 활동이 없으면 예약 실행을 끈다.
+        # 키가 없으면 자료 커밋이 없어서 2월 초에 꺼질 수 있고, 그러면 위의 서버 깨우기도 같이 멈춘다.
+        # 매번 이 장치를 '켜짐'으로 다시 설정하고, 마지막 커밋이 50일을 넘으면 기록 한 줄을 커밋한다.
+        # 앞 단계가 실패한 회차에도 돈다(컬렉사 거래소 서버 깨우기와 같은 방식).
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/update-data.yml/enable"
+          last=$(gh api "repos/$GITHUB_REPOSITORY/commits?per_page=1" --jq '.[0].commit.committer.date')
+          age=$(( ( $(date -u +%s) - $(date -u -d "$last" +%s) ) / 86400 ))
+          echo "마지막 커밋: ${age}일 전"
+          if [ "$age" -ge 50 ]; then
+            f=".github/keepalive-stamp.txt"
+            sha=$(gh api "repos/$GITHUB_REPOSITORY/contents/$f" --jq .sha 2>/dev/null) || sha=""
+            gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/$f" \
+              -f message="매일 갱신 장치 유지 기록" \
+              -f content="$(date -u +%FT%TZ | base64)" \
+              ${sha:+-f sha="$sha"}
+          fi

@@ -29,6 +29,7 @@
   .card h3 { margin:0 0 10px; font-size:15px; } .card h3 small { color:var(--sub); font-weight:400; font-size:12px; }
   .kind { font-size:12px; color:var(--brand); font-weight:700; }
   .sub { color:var(--sub); font-size:13px; line-height:1.55; }
+  .sub a { color:var(--sub); font-weight:700; }
   .pad { padding:8px 4px; }
   .link { display:inline-block; margin-top:6px; color:#d2521f; font-weight:700; text-decoration:none; }
   .empty { text-align:center; color:var(--sub); line-height:1.8; padding:26px 16px; }
@@ -140,7 +141,8 @@ function welcome() {
     <h2>${claim ? "내 가게를 직접 꾸며 보세요" : "사장님, 내 가게를 직접 꾸며 보세요"}</h2>
     <p>모여펫 손님 화면의 내 가게에 사진·가격표·카카오톡 문의를 직접 올릴 수 있어요.<br>가게가 목록에 없으면 새로 올릴 수도 있어요.</p>
     <button class="btn main big" id="lg">로그인 · 가입하고 시작하기</button>
-    <div class="install" id="inst"></div></section>`;
+    <div class="install" id="inst"></div>
+    <p class="sub"><a href="../privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p></section>`;
   $("#lg").onclick = async () => { if (await MP.login("사장님 앱에 로그인해 주세요. 처음이면 '처음이에요'를 눌러 가입해요.")) boot(); };
   installHint();
 }
@@ -222,7 +224,7 @@ function claimForm(s, status) {
     <section class="card"><div class="kind">${esc(KINDS[s.kind] || "")}</div><h2>${esc(s.name)}</h2><div class="sub">${esc(MP.addrText(s))}</div></section>
     ${status === "pending" ? `<section class="card">${chip("pending")} 모여펫에서 확인하고 있어요. 승인되면 <b>내 가게</b>에서 바로 사진·가격을 올릴 수 있어요.</section>` : `
     <section class="card"><h3>이 가게 사장님이세요?</h3>
-      <p class="sub">사업자등록번호로 확인한 뒤 승인해 드려요. 번호와 연락처는 모여펫 운영자만 봐요.</p>
+      <p class="sub">사업자등록번호로 확인한 뒤 승인해 드려요. 번호와 연락처는 모여펫 운영자만 봐요. <a href="../privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>
       <label>사업자등록번호 (숫자 10자리)<input id="biz" inputmode="numeric" maxlength="12" placeholder="000-00-00000" autocomplete="off"></label>
       <label>연락받을 전화번호<input id="ct" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000"></label>
       <label>남길 말 (선택)<textarea id="mm" maxlength="300" placeholder="예: 2층으로 이사했어요 / 같이 하는 미용실도 있어요"></textarea></label>
@@ -368,7 +370,7 @@ function kakaoReady() {
 }
 function newStore() {
   $("#main").innerHTML = `<h2 class="h">목록에 없는 가게 올리기</h2>
-    <section class="card"><p class="sub" style="margin-top:0">모여펫에서 확인하고 승인하면 손님 화면에 보이고, 그때부터 내 가게로 관리할 수 있어요.</p>
+    <section class="card"><p class="sub" style="margin-top:0">모여펫에서 확인하고 승인하면 손님 화면에 보이고, 그때부터 내 가게로 관리할 수 있어요. 사업자등록번호와 연락처는 모여펫 운영자만 봐요. <a href="../privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>
       <label>업종<select id="nk">${Object.entries(KINDS).map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select></label>
       <label>가게 이름<input id="nn" maxlength="60"></label>
       <label>주소<span class="inrow"><input id="na" maxlength="200" placeholder="도로명 주소 (예: 테헤란로 123)"><button class="btn" id="nfind" type="button">확인</button></span></label>
@@ -421,7 +423,7 @@ async function todo() {
   $("#main").innerHTML = `<h2 class="h">승인 기다리는 것</h2><div id="tl" class="loading">불러오는 중…</div>`;
   const [c, n] = await Promise.all([
     MP.sb.from("store_claims").select("id,store_id,store_kind,store_name,biz_no,contact,memo,created_at,profiles(nickname)").eq("status", "pending").order("created_at"),
-    MP.sb.from("new_stores").select("id,kind,name,addr,tel,created_at,profiles(nickname)").eq("status", "pending").order("created_at")]);
+    MP.sb.from("new_stores").select("id,kind,name,addr,tel,created_at").eq("status", "pending").order("created_at")]);
   if (g !== gen) return;
   if (c.error || n.error) return ($("#tl").textContent = MP.say(c.error || n.error));
   const claims = c.data.filter(x => !x.store_id.startsWith("new-"));
@@ -439,7 +441,7 @@ async function todo() {
     + `<h3 class="h3">목록에 없던 새 가게 ${fresh.length}건</h3>`
     + (fresh.map(s => `<section class="card" data-n="${s.id}">
         <div class="kind">${esc(KINDS[s.kind] || "")}</div><b>${esc(s.name)}</b><div class="sub">${esc(s.addr)}${s.tel ? " · " + esc(s.tel) : ""}</div>
-        <div class="sub">${nick(s)} · ${esc(MP.ymd(s.created_at))} 신청</div>
+        <div class="sub">${nick(s.claim || {})} · ${esc(MP.ymd(s.created_at))} 신청</div>
         ${s.claim ? `<div class="kv"><span>사업자번호</span><b>${esc(bizFmt(s.claim.biz_no))}</b></div><div class="kv"><span>연락처</span><b>${esc(s.claim.contact)}</b></div>` : ""}
         <div class="btns"><button class="btn main" data-a="ok">승인</button><button class="btn" data-a="no">거절</button><a class="btn" target="_blank" rel="noopener" href="https://map.kakao.com/?q=${encodeURIComponent(s.name + " " + s.addr)}">지도에서 확인</a></div></section>`).join("")
       || `<p class="sub pad">없어요.</p>`)

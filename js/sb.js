@@ -2,6 +2,8 @@
 // 손님 화면(index.html)과 관리자 앱(admin/)이 같이 쓴다. 공개 키만 쓰고, 누가 무엇을 할 수 있는지는 서버의 행 단위 규칙이 지킨다.
 (function () {
   const A = window.APP || {};
+  // 손님 화면(/)과 사장님 앱(/admin/) 어디서 열어도 같은 방침 페이지를 가리키게, 이 파일 위치를 기준으로 주소를 만든다
+  const PRIV = (() => { try { return new URL("../privacy.html", document.currentScript.src).href; } catch (e) { return "privacy.html"; } })();
   const sb = (window.supabase && A.supabaseUrl && A.supabaseKey)
     ? window.supabase.createClient(A.supabaseUrl, A.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true } })
     : null;
@@ -108,7 +110,8 @@
       .mp-go:disabled{opacity:.5}
       .mp-msg{min-height:18px;margin:8px 2px 0;font-size:13px;color:#d2521f;line-height:1.5}
       .mp-x{float:right;border:0;background:none;font-size:24px;color:#98a2b3;cursor:pointer;line-height:1;padding:0 2px}
-      .mp-fine{margin-top:10px;font-size:12px;color:#a39587;line-height:1.6}
+      .mp-fine{margin-top:10px;font-size:12px;color:#7a6a5c;line-height:1.6}
+      .mp-fine a{color:#7a6a5c;font-weight:700}
       .mp-row{display:flex;justify-content:space-between;gap:10px;margin-top:12px}
       .mp-lk{border:0;background:none;font:inherit;font-size:13px;color:#7a6a5c;text-decoration:underline;cursor:pointer;padding:6px 2px}
       .mp-lk:disabled{opacity:.5}
@@ -141,7 +144,7 @@
         <input class="mp-in" id="mp-nick" maxlength="20" autocomplete="nickname" placeholder="별명 (후기에 이 이름이 보여요)" hidden>
         <button class="mp-go" id="mp-go">로그인</button><div class="mp-msg" id="mp-msg" role="status"></div>
         <button class="mp-lk" id="mp-forgot" type="button">비밀번호를 잊었어요</button>
-        <div class="mp-fine">가입하면 별명과 내가 쓴 후기가 다른 손님에게 보여요. 이메일은 보이지 않아요.</div>`,
+        <div class="mp-fine">가입하면 별명과 내가 쓴 후기가 다른 손님에게 보여요. 이메일은 보이지 않아요. 만 14세 이상만 가입할 수 있어요. <a href="${esc(PRIV)}" target="_blank" rel="noopener">개인정보 처리방침</a></div>`,
         () => resolve(result));
       const q = id => s.el.querySelector("#" + id), msg = (t, ok) => { q("mp-msg").style.color = ok ? "#1d7a4a" : ""; q("mp-msg").textContent = t; };
       s.el.querySelector(".mp-x").onclick = s.close;
@@ -187,7 +190,8 @@
         <p class="mp-sub">${esc(u.user.email || "")} 로 로그인했어요. 이메일은 다른 손님에게 보이지 않아요.</p>
         <input class="mp-in" id="mp-nick" maxlength="20" autocomplete="nickname" value="${esc(u.profile.nickname)}" placeholder="별명 (후기에 이 이름이 보여요)">
         <button class="mp-go" id="mp-save">별명 바꾸기</button><div class="mp-msg" id="mp-msg" role="status"></div>
-        <div class="mp-row"><button class="mp-lk" id="mp-out" type="button">로그아웃</button><button class="mp-lk" id="mp-del" type="button">회원 탈퇴</button></div>`,
+        <div class="mp-row"><button class="mp-lk" id="mp-out" type="button">로그아웃</button><button class="mp-lk" id="mp-del" type="button">회원 탈퇴</button></div>
+        <div class="mp-fine"><a href="${esc(PRIV)}" target="_blank" rel="noopener">개인정보 처리방침</a></div>`,
         () => resolve());
       const q = id => s.el.querySelector("#" + id), msg = (t, ok) => { q("mp-msg").style.color = ok ? "#1d7a4a" : ""; q("mp-msg").textContent = t; };
       s.el.querySelector(".mp-x").onclick = s.close;

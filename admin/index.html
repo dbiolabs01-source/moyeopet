@@ -426,6 +426,7 @@ async function todo() {
     MP.sb.from("new_stores").select("id,kind,name,addr,tel,created_at").eq("status", "pending").order("created_at")]);
   if (g !== gen) return;
   if (c.error || n.error) return ($("#tl").textContent = MP.say(c.error || n.error));
+  if (c.data.length) MP.sb.rpc("log_admin_access", { p_action: "view store_claims", p_target: c.data.map(x => x.id).join(",") }).then(() => {}, () => {});
   const claims = c.data.filter(x => !x.store_id.startsWith("new-"));
   const fresh = n.data.map(s => ({ ...s, claim: c.data.find(x => x.store_id === "new-" + s.id) }));
   const nick = x => esc((x.profiles && x.profiles.nickname) || "");

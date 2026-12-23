@@ -4,14 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>내 주변 반려동물 서비스</title>
+<meta name="theme-color" content="#f09292">
+<link rel="icon" href="admin/icon-192.png">
+<link rel="apple-touch-icon" href="admin/apple-touch-icon.png">
 <style>
-  :root { --ink:#1d2330; --sub:#667085; --line:#e4e7ec; --bg:#f7f8fa; --brand:#ff6b3d; }
+  :root { --ink:#2a2326; --sub:#6f6365; --line:#ece4e4; --bg:#faf7f7; --brand:#f09292; --deep:#b5434b; }
   * { box-sizing:border-box; }
   html,body { height:100%; margin:0; font-family:-apple-system,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif; color:var(--ink); }
   #app { display:grid; grid-template-columns:380px 1fr; grid-template-rows:auto 1fr; height:100%; }
   header { grid-column:1/-1; display:flex; align-items:center; gap:12px; padding:10px 16px; border-bottom:1px solid var(--line); background:#fff; }
-  header h1 { white-space:nowrap; font-size:18px; margin:0; letter-spacing:-.3px; color:var(--brand); }
-  #q { flex:1; max-width:420px; padding:9px 12px; border:1px solid var(--line); border-radius:10px; font-size:16px; }
+  header h1 { white-space:nowrap; font-size:18px; margin:0; letter-spacing:-.3px; color:var(--deep); }
+  #q { flex:1; min-width:0; max-width:420px; padding:9px 12px; border:1px solid var(--line); border-radius:10px; font-size:16px; }
   #near { padding:9px 14px; border:0; border-radius:10px; background:var(--ink); color:#fff; font-size:14px; cursor:pointer; white-space:nowrap; }
   #side { display:flex; flex-direction:column; min-height:0; border-right:1px solid var(--line); background:#fff; }
   #chips { display:flex; flex-wrap:wrap; gap:6px; padding:12px 14px; border-bottom:1px solid var(--line); }
@@ -23,10 +26,10 @@
   .item { padding:12px 14px; border-bottom:1px solid var(--line); cursor:pointer; }
   .item:hover { background:var(--bg); }
   .item b, .pop b { font-size:15px; }
-  .tag { font-size:11px; padding:2px 7px; border-radius:6px; color:#fff; margin-left:6px; vertical-align:2px; white-space:nowrap; }
+  .tag { font-size:11px; padding:2px 7px; border-radius:6px; background:#fdeeee; color:var(--deep); font-weight:600; margin-left:6px; vertical-align:2px; white-space:nowrap; }
   .meta { font-size:13px; color:var(--sub); margin-top:3px; }
   .acts { margin-top:7px; display:flex; flex-wrap:wrap; gap:6px 10px; font-size:13px; }
-  .acts a { color:var(--brand); text-decoration:none; font-weight:600; }
+  .acts a { color:var(--deep); text-decoration:none; font-weight:600; }
   #map { min-height:0; }
   .dot { width:15px; height:15px; border-radius:50%; border:2px solid #fff; box-shadow:0 1px 3px rgba(0,0,0,.35); cursor:pointer; }
   .me { width:18px; height:18px; border-radius:50%; background:#111; border:3px solid #fff; box-shadow:0 0 0 2px #111; }
@@ -34,113 +37,114 @@
   .pop .x { position:absolute; top:6px; right:10px; cursor:pointer; color:var(--sub); font-size:18px; }
   .live { margin-top:6px; font-size:13px; }
   @media (max-width:760px) {
-    #app { grid-template-columns:1fr; grid-template-rows:auto 34% 1fr; }
+    #app { grid-template-columns:minmax(0,1fr); grid-template-rows:auto 34% 1fr; }
     #map { grid-row:2; } #side { grid-row:3; border-right:0; border-top:1px solid var(--line); }
     header h1 { font-size:16px; }
   }
 
-  /* ---- 첫 화면: 캐릭터 카테고리 격자 */
-  #home { position:fixed; inset:0; z-index:50; overflow:auto; background:linear-gradient(#fff4e8,#fffaf4 240px); }
+  /* ---- 첫 화면: 로고와 메뉴 격자 */
+  #home { position:fixed; inset:0; z-index:50; overflow:auto; background:#fff; }
   #home.hide { display:none; }
-  .hwrap { max-width:520px; margin:0 auto; padding:22px 18px 40px; }
-  .hello { display:flex; align-items:center; gap:10px; }
-  .hello svg { width:64px; height:64px; flex:none; }
-  .hello h2 { margin:0; font-size:26px; letter-spacing:-.6px; color:#ff6b3d; }
-  .hello p { margin:2px 0 0; font-size:14px; color:#7a6a5c; }
-  #hq { width:100%; margin:16px 0 6px; padding:14px 16px; border:2px solid #ffd9c2; border-radius:16px; font-size:16px; background:#fff; outline:none; }
-  #hq:focus { border-color:#ff6b3d; }
-  .grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:14px; }
-  .tile { position:relative; border:0; padding:10px 4px 12px; border-radius:22px; cursor:pointer; font:inherit; color:var(--ink);
-          box-shadow:0 3px 0 rgba(0,0,0,.07); transition:transform .12s; -webkit-tap-highlight-color:transparent; }
-  .tile:hover { transform:translateY(-3px) rotate(-1.5deg); } .tile:active { transform:scale(.95); }
-  .tile svg { width:78%; max-width:104px; display:block; margin:0 auto; }
-  .tile b { display:block; white-space:nowrap; font-size:15px; letter-spacing:-.3px; margin-top:2px; }
-  .tile small { display:block; font-size:11px; color:#8a7b6e; margin-top:1px; min-height:14px; }
-  .tile .soon { position:absolute; top:8px; right:8px; font-size:10px; background:#fff; color:#ff6b3d; border-radius:999px; padding:2px 7px; font-weight:700; }
-  .hfoot { margin-top:22px; font-size:12px; color:#a39587; text-align:center; line-height:1.6; }
-  #toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); background:#1d2330; color:#fff; padding:11px 18px; border-radius:999px; font-size:14px; z-index:60; opacity:0; pointer-events:none; transition:opacity .2s; max-width:92vw; width:max-content; text-align:center; line-height:1.45; }
+  .hwrap { max-width:520px; margin:0 auto; padding:0 18px 40px; }
+  .hello { margin:0 -18px; padding:calc(20px + env(safe-area-inset-top)) 18px 20px; background:var(--brand); color:#fff; text-align:center; }
+  .hello .logo { width:min(46vw,190px); height:auto; display:block; margin:0 auto; }
+  .hello p { margin:10px 0 0; font-size:15px; font-weight:600; letter-spacing:-.3px; color:#3d1f22; }
+  #hq { width:100%; margin:14px 0 0; padding:14px 16px; border:2px solid #fff; color:var(--ink); border-radius:16px; font-size:16px; background:#fff; outline:none; }
+  #hq:focus { border-color:var(--ink); }
+  .grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px 12px; margin-top:18px; }
+  .tile { border:0; padding:0; background:none; cursor:pointer; font:inherit; color:var(--ink); -webkit-tap-highlight-color:transparent; }
+  .tile .pic { position:relative; display:flex; align-items:center; justify-content:center; aspect-ratio:1/.86; border-radius:20px; background:var(--brand); transition:transform .12s; }
+  .tile:hover .pic { transform:translateY(-2px); } .tile:active .pic { transform:scale(.96); }
+  .tile svg { width:72%; display:block; }
+  .tile b { display:block; white-space:nowrap; font-size:15px; letter-spacing:-.3px; margin-top:8px; }
+  .tile small { display:block; font-size:12px; color:var(--sub); margin-top:1px; min-height:15px; }
+  .tile .soon { position:absolute; top:7px; right:7px; font-style:normal; font-size:10px; background:#fff; color:var(--deep); border-radius:999px; padding:2px 7px; font-weight:700; }
+  .hfoot { margin-top:22px; font-size:12px; color:#7b7072; text-align:center; line-height:1.6; }
+  #toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); background:#2a2326; color:#fff; padding:11px 18px; border-radius:999px; font-size:14px; z-index:60; opacity:0; pointer-events:none; transition:opacity .2s; max-width:92vw; width:max-content; text-align:center; line-height:1.45; }
   #toast.on { opacity:1; }
   #brand { cursor:pointer; }
   /* ---- 목록 카드 */
   .item { display:flex; gap:12px; align-items:center; }
-  .th { flex:none; width:58px; height:58px; border-radius:18px; background-size:82%; background-repeat:no-repeat; background-position:center 60%; }
+  .th { flex:none; width:58px; height:58px; border-radius:16px; background:var(--brand) center/74% no-repeat; }
   .item .body { min-width:0; flex:1; }
   .item .go { flex:none; color:#c3c8d1; font-size:20px; }
-  .pop .more { display:block; width:100%; margin-top:10px; padding:10px; border:0; border-radius:10px; background:var(--brand); color:#fff; font-size:14px; font-weight:700; cursor:pointer; }
+  .pop .more { display:block; width:100%; margin-top:10px; padding:10px; border:0; border-radius:10px; background:var(--deep); color:#fff; font-size:14px; font-weight:700; cursor:pointer; }
   /* ---- 가게 화면 */
-  #store { position:fixed; inset:0; z-index:55; overflow:auto; background:#fffaf4; display:none; }
+  #store { position:fixed; inset:0; z-index:55; overflow:auto; background:var(--bg); display:none; }
   #store.on { display:block; }
   .swrap { max-width:560px; margin:0 auto; padding-bottom:48px; }
   .sbar { position:sticky; top:0; z-index:2; display:flex; justify-content:space-between; padding:10px 12px; pointer-events:none; }
   .sbar button { pointer-events:auto; border:0; background:#fff; border-radius:999px; padding:9px 14px; font-size:14px; font-weight:600; box-shadow:0 2px 8px rgba(0,0,0,.12); cursor:pointer; }
-  .hero { margin-top:-56px; padding:64px 20px 22px; text-align:center; border-radius:0 0 32px 32px; }
-  .hero svg { width:150px; height:150px; }
+  .hero { margin-top:-56px; padding:64px 20px 22px; text-align:center; background:var(--brand); }
+  .hero svg { width:150px; height:117px; }
   .hero h2 { margin:6px 0 6px; font-size:24px; letter-spacing:-.5px; }
-  .hero .tag { font-size:12px; padding:3px 9px; margin:0 3px; }
+  .hero .tag { background:#fff; font-size:12px; padding:3px 9px; margin:0 3px; }
   .acts4 { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; padding:18px 16px 4px; }
   .act { display:flex; flex-direction:column; align-items:center; gap:6px; padding:14px 2px 12px; border:0; border-radius:18px; background:#fff; box-shadow:0 2px 0 rgba(0,0,0,.06); font:inherit; font-size:13px; font-weight:700; color:var(--ink); text-decoration:none; cursor:pointer; white-space:nowrap; }
+  .ui { width:1.15em; height:1.15em; vertical-align:-.2em; flex:none; }
+  .rvtop .ui, #rvsum .ui, .rvs .ui { color:var(--brand); }
   .act i { font-style:normal; font-size:24px; line-height:1; }
-  .act.main { background:var(--brand); color:#fff; }
+  .act.main { background:var(--deep); color:#fff; }
   .act.off { opacity:.45; pointer-events:none; }
   .card { margin:14px 16px 0; padding:16px; background:#fff; border-radius:20px; box-shadow:0 2px 0 rgba(0,0,0,.05); }
   .card h3 { margin:0 0 10px; font-size:16px; }
   .row { display:flex; gap:10px; font-size:14px; line-height:1.5; padding:5px 0; }
   .row span:first-child { flex:none; width:64px; color:var(--sub); }
-  .note { font-size:12px; color:#a39587; line-height:1.6; margin-top:8px; }
+  .note { font-size:12px; color:#7b7072; line-height:1.6; margin-top:8px; }
   #smap { height:170px; border-radius:14px; overflow:hidden; margin-top:10px; background:#eef0f3; }
   .rvlinks { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .rvlinks a { text-align:center; padding:12px 6px; border-radius:12px; background:#fff4e8; color:#d2521f; font-weight:700; font-size:14px; text-decoration:none; }
+  .rvlinks a { text-align:center; padding:12px 6px; border-radius:12px; background:#fdeeee; color:#b5434b; font-weight:700; font-size:14px; text-decoration:none; }
   .stars { display:flex; gap:4px; margin:4px 0 8px; }
-  .stars button { border:0; background:none; font-size:28px; padding:0 2px; cursor:pointer; filter:grayscale(1); opacity:.35; }
+  .stars button { border:0; background:none; color:var(--brand); font-size:28px; padding:0 2px; cursor:pointer; filter:grayscale(1); opacity:.35; }
   .stars button.on { filter:none; opacity:1; }
-  #rvtext { width:100%; min-height:84px; padding:12px; border:2px solid #ffe3d1; border-radius:14px; font:inherit; font-size:16px; resize:vertical; outline:none; }
+  #rvtext { width:100%; min-height:84px; padding:12px; border:2px solid #f3dada; border-radius:14px; font:inherit; font-size:16px; resize:vertical; outline:none; }
   #rvtext:focus { border-color:var(--brand); }
   #rvsend { width:100%; margin-top:8px; padding:13px; border:0; border-radius:14px; background:var(--ink); color:#fff; font-size:15px; font-weight:700; cursor:pointer; }
   .rv { padding:12px 0; border-top:1px solid var(--line); font-size:14px; line-height:1.5; }
   .rv small { color:var(--sub); margin-left:6px; }
   #back { padding:9px 12px; border:1px solid var(--line); border-radius:10px; background:#fff; font-size:14px; cursor:pointer; white-space:nowrap; }
   /* ---- 서버 후기·사장님 정보 */
-  .mask { display:block; color:#a39587; font-size:12px; }
+  .mask { display:block; color:#7b7072; font-size:12px; }
   .kakao { display:block; margin:12px 16px 0; padding:14px; border-radius:16px; background:#fee500; color:#191600; text-align:center; font-weight:800; font-size:15px; text-decoration:none; }
   .gal { display:flex; gap:8px; overflow-x:auto; margin:0 0 10px; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch; }
-  .gal img { flex:none; width:72%; max-width:300px; aspect-ratio:4/3; object-fit:cover; border-radius:14px; scroll-snap-align:start; cursor:zoom-in; background:#f1ebe4; }
+  .gal img { flex:none; width:72%; max-width:300px; aspect-ratio:4/3; object-fit:cover; border-radius:14px; scroll-snap-align:start; cursor:zoom-in; background:#f4efef; }
   .intro { margin:0 0 10px; font-size:14px; line-height:1.6; white-space:pre-line; }
   .prices { border-top:1px solid var(--line); padding-top:8px; }
   .ptitle { display:block; font-size:13px; color:var(--sub); margin:2px 0 4px; }
-  .pr { display:flex; justify-content:space-between; gap:10px; padding:7px 0; font-size:14px; border-bottom:1px dashed #f0e6dc; }
-  .pr b { white-space:nowrap; color:#d2521f; }
+  .pr { display:flex; justify-content:space-between; gap:10px; padding:7px 0; font-size:14px; border-bottom:1px dashed #ece4e4; }
+  .pr b { white-space:nowrap; color:#b5434b; }
   .rvhead { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
-  #rvsum { font-size:14px; font-weight:700; color:#d2521f; white-space:nowrap; }
+  #rvsum { font-size:14px; font-weight:700; color:#b5434b; white-space:nowrap; }
   [hidden] { display:none !important; }
-  .rvwrite { width:100%; margin:2px 0 6px; padding:13px; border:0; border-radius:14px; background:var(--brand); color:#fff; font-size:15px; font-weight:700; cursor:pointer; }
+  .rvwrite { width:100%; margin:2px 0 6px; padding:13px; border:0; border-radius:14px; background:var(--deep); color:#fff; font-size:15px; font-weight:700; cursor:pointer; }
   .rvrow { display:flex; gap:8px; margin-top:8px; }
-  .rvrow input { flex:1; min-width:0; padding:11px 12px; border:2px solid #ffe3d1; border-radius:12px; font:inherit; font-size:16px; outline:none; }
+  .rvrow input { flex:1; min-width:0; padding:11px 12px; border:2px solid #f3dada; border-radius:12px; font:inherit; font-size:16px; outline:none; }
   .rvrow input:focus { border-color:var(--brand); }
-  .rvadd { display:block; margin-top:8px; padding:11px; border:2px dashed #ffcfb4; border-radius:12px; text-align:center; font-size:14px; color:#d2521f; cursor:pointer; }
+  .rvadd { display:block; margin-top:8px; padding:11px; border:2px dashed #eeb9b9; border-radius:12px; text-align:center; font-size:14px; color:#b5434b; cursor:pointer; }
   .rvphotos { display:flex; gap:10px; flex-wrap:wrap; }
   .rvphotos:not(:empty) { margin-top:10px; }
   .thumb { position:relative; width:72px; height:72px; }
   .thumb img { width:100%; height:100%; object-fit:cover; border-radius:10px; }
-  .thumb button { position:absolute; top:-6px; right:-6px; width:22px; height:22px; border:0; border-radius:50%; background:#1d2330; color:#fff; font-size:13px; line-height:22px; padding:0; cursor:pointer; }
+  .thumb button { position:absolute; top:-6px; right:-6px; width:22px; height:22px; border:0; border-radius:50%; background:#2a2326; color:#fff; font-size:13px; line-height:22px; padding:0; cursor:pointer; }
   #rvsend:disabled { opacity:.6; }
   .rvtop { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
   .rvtop small { color:var(--sub); margin-left:0; }
   .rvdel { margin-left:auto; border:0; background:none; color:#98a2b3; font-size:12px; cursor:pointer; padding:4px; }
-  .rvsvc { display:inline-block; margin:5px 0 2px; padding:3px 9px; border-radius:8px; background:#fff4e8; color:#b4501f; font-size:12px; font-weight:600; }
+  .rvsvc { display:inline-block; margin:5px 0 2px; padding:3px 9px; border-radius:8px; background:#fdeeee; color:#b5434b; font-size:12px; font-weight:600; }
   .rvbody { white-space:pre-line; margin-top:4px; word-break:break-word; }
   .rvph { display:flex; gap:6px; margin-top:8px; }
-  .rvph img { width:84px; height:84px; object-fit:cover; border-radius:10px; cursor:zoom-in; background:#f1ebe4; }
+  .rvph img { width:84px; height:84px; object-fit:cover; border-radius:10px; cursor:zoom-in; background:#f4efef; }
   .ownercta { display:block; margin:18px 16px 0; padding:14px; border-radius:16px; background:#fff; color:var(--sub); text-align:center; font-size:14px; text-decoration:none; box-shadow:0 2px 0 rgba(0,0,0,.05); }
-  .hauth { margin-top:12px; font-size:13px; color:#8a7b6e; text-align:center; line-height:1.8; }
-  .hauth a { color:#d2521f; font-weight:700; text-decoration:none; }
+  .hauth { margin-top:12px; font-size:13px; color:#7b7072; text-align:center; line-height:1.8; }
+  .hauth a { color:#b5434b; font-weight:700; text-decoration:none; }
   .hlegal { margin-top:4px; padding-bottom:8px; font-size:13px; text-align:center; }
-  .hlegal a { color:#7a6a5c; font-weight:700; }
+  .hlegal a { color:#6f6365; font-weight:700; }
 </style>
 </head>
 <body>
 <div id="home"><div class="hwrap">
-  <div class="hello"><span id="mascot"></span><div><h2 id="hbrand"></h2><p>우리 아이에게 필요한 곳, 여기 다 모였어요</p></div></div>
-  <input id="hq" type="search" placeholder="동네·가게 이름으로 찾기 (예: 역삼 미용)">
+  <div class="hello"><span id="mascot"></span><p>우리 아이에게 필요한 곳, 여기 다 모였어요</p>
+  <input id="hq" type="search" placeholder="동네·가게 이름 (예: 역삼 미용)"></div>
   <div class="grid" id="grid"></div>
   <div class="hfoot" id="hfoot"></div>
   <div class="hauth" id="hauth"></div>
@@ -163,6 +167,7 @@
   <div id="map"></div>
 </div>
 <script src="config.js"></script>
+<script src="js/look.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js" integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5" crossorigin="anonymous"></script>
 <script src="js/sb.js"></script>
 <script>
@@ -183,78 +188,27 @@ const dist = (a,b,c,d) => { const R=6371000, p=Math.PI/180, x=(d-b)*p*Math.cos((
 const fmt = m => m < 1000 ? Math.round(m/10)*10 + "m" : (m/1000).toFixed(1) + "km";
 
 
-// ---- 첫 화면 캐릭터 (모여펫 자체 그림: 포메·시바·먼치킨·말티즈·코기)
-const BREED = {
-  pom:   {fur:"#f8b566", dark:"#e7954a", light:"#fff2d9"},
-  shiba: {fur:"#eda653", dark:"#d68632", light:"#fff5e3"},
-  corgi: {fur:"#f4a95c", dark:"#dc8a3d", light:"#ffffff"},
-  malt:  {fur:"#ffffff", dark:"#f0e8df", light:"#ffffff"},
-  munch: {fur:"#d3d7e0", dark:"#aeb4c2", light:"#ffffff", iris:"#6ec1ff", cat:1},
-  cream: {fur:"#ffdca6", dark:"#f2b562", light:"#fff8ec", iris:"#8fd16a", cat:1},
-  black: {fur:"#4b4b58", dark:"#34343e", light:"#f4f4f6", iris:"#ffd24d", cat:1}
-};
-const EYE = (x,y,r,iris) => (iris ? `<circle cx="${x}" cy="${y}" r="${r+1.4}" fill="${iris}"/>` : "") +
-  `<circle cx="${x}" cy="${y}" r="${r}" fill="#2e2222"/><circle cx="${x-r*.33}" cy="${y-r*.36}" r="${r*.36}" fill="#fff"/><circle cx="${x+r*.36}" cy="${y+r*.36}" r="${r*.17}" fill="#fff"/>`;
-function pet(breed, o = {}) {
-  const c = BREED[breed], F = c.fur, D = c.dark, L = c.light, kind = c.cat ? "cat" : breed;
-  const tri = (pts, fill) => `<path d="${pts}" fill="${fill}" stroke="${fill}" stroke-width="3" stroke-linejoin="round"/>`;
-  const mane = (col, R, r, n) => Array.from({length:n}, (_,i) => { const t = i/n*Math.PI*2;
-    return `<circle cx="${(50+Math.cos(t)*R).toFixed(1)}" cy="${(46+Math.sin(t)*R*.9).toFixed(1)}" r="${r}" fill="${col}"/>`; }).join("");
-  const tail = {
-    pom:`<circle cx="73" cy="76" r="11" fill="${F}"/><circle cx="76" cy="73" r="6" fill="${L}"/>`,
-    shiba:`<path d="M66 86 q16 -1 12 -15 q-3 -8 -10 -3" stroke="${F}" stroke-width="7.5" fill="none" stroke-linecap="round"/><path d="M74 71 q-2 -3 -5 -1" stroke="${L}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
-    corgi:"", malt:`<circle cx="70" cy="79" r="8" fill="${F}"/>`,
-    cat:`<path d="M64 90 q20 3 17 -16" stroke="${D}" stroke-width="5.5" fill="none" stroke-linecap="round"/>`
-  }[kind];
-  const ears = {
-    pom: tri("M31 27 L34 13 L45 22Z", D) + tri("M69 27 L66 13 L55 22Z", D) + mane(F, 24, 10, 14),
-    shiba: tri("M26 33 L28 10 L46 24Z", F) + tri("M74 33 L72 10 L54 24Z", F) + tri("M31 29 L32 18 L41 25Z", L) + tri("M69 29 L68 18 L59 25Z", L),
-    corgi: tri("M25 32 L21 5 L45 22Z", F) + tri("M75 32 L79 5 L55 22Z", F) + tri("M29 27 L27 13 L40 23Z", "#ffc9d4") + tri("M71 27 L73 13 L60 23Z", "#ffc9d4"),
-    malt: `<ellipse cx="23" cy="50" rx="9" ry="17" fill="${D}" transform="rotate(10 23 50)"/><ellipse cx="77" cy="50" rx="9" ry="17" fill="${D}" transform="rotate(-10 77 50)"/>` + mane(F, 23, 9, 12),
-    cat: tri("M24 35 L24 9 L46 24Z", F) + tri("M76 35 L76 9 L54 24Z", F) + tri("M29 30 L29 17 L40 25Z", "#ffc9d4") + tri("M71 30 L71 17 L60 25Z", "#ffc9d4")
-  }[kind];
-  const mark = {
-    pom:`<ellipse cx="50" cy="52" rx="17" ry="14" fill="${L}"/>`,
-    shiba:`<ellipse cx="36" cy="55" rx="13" ry="11" fill="${L}"/><ellipse cx="64" cy="55" rx="13" ry="11" fill="${L}"/><ellipse cx="50" cy="57" rx="12" ry="10" fill="${L}"/><circle cx="38" cy="35.5" r="3" fill="${L}"/><circle cx="62" cy="35.5" r="3" fill="${L}"/>`,
-    corgi:`<ellipse cx="50" cy="38" rx="5" ry="15" fill="${L}"/><ellipse cx="50" cy="57" rx="15" ry="11" fill="${L}"/>`,
-    malt:"",
-    cat:`<path d="M44 23v7M50 22v8M56 23v7" stroke="${D}" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="50" cy="56" rx="10" ry="7" fill="${L}"/><path d="M22 52h9M22 57l9-1.500M78 52h-9M78 57l-9-1.500" stroke="${D}" stroke-width="1.200" stroke-linecap="round"/>`
-  }[kind];
-  const R = c.cat ? 6.2 : 5.4;
-  const eyes = o.sleep ? `<path d="M32 47 q6 5 12 0 M56 47 q6 5 12 0" stroke="#2e2222" stroke-width="2.600" fill="none" stroke-linecap="round"/>`
-    : o.shades ? `<rect x="28" y="40" width="19" height="12" rx="5.500" fill="#2b2b3a"/><rect x="53" y="40" width="19" height="12" rx="5.500" fill="#2b2b3a"/><path d="M47 44h6" stroke="#2b2b3a" stroke-width="2.600"/>`
-    : EYE(38, 46, R, c.iris) + EYE(62, 46, R, c.iris);
-  const nose = c.cat ? `<path d="M47.500 52.500h5l-2.500 3z" fill="#ff8fa3" stroke="#ff8fa3" stroke-width="1" stroke-linejoin="round"/>` : `<ellipse cx="50" cy="53.500" rx="3.400" ry="2.400" fill="#2e2222"/>`;
-  const tongue = (!c.cat && !o.sleep) ? `<path d="M47.400 58.300 q2.600 6 5.200 0z" fill="#ff8fa3"/>` : "";
-  return `<svg viewBox="0 0 100 100" aria-hidden="true">${o.back||""}${tail}
-    <ellipse cx="33" cy="93" rx="6" ry="4" fill="${D}"/><ellipse cx="67" cy="93" rx="6" ry="4" fill="${D}"/>
-    <ellipse cx="50" cy="82" rx="17" ry="12.500" fill="${F}"/><ellipse cx="50" cy="84" rx="9.500" ry="8.500" fill="${L}"/>
-    <rect x="38.500" y="87" width="9" height="10.500" rx="4.500" fill="${L}" stroke="${D}" stroke-width=".8"/><rect x="52.500" y="87" width="9" height="10.500" rx="4.500" fill="${L}" stroke="${D}" stroke-width=".8"/>
-    ${ears}<ellipse cx="50" cy="46" rx="29" ry="26" fill="${F}"/>${mark}
-    ${tongue}${nose}<path d="M50 56 q-4 5 -8 1.500 M50 56 q4 5 8 1.500" stroke="#2e2222" stroke-width="1.800" fill="none" stroke-linecap="round"/>
-    ${eyes}<circle cx="27.500" cy="55" r="4.600" fill="#ff8fa3" opacity=".5"/><circle cx="72.500" cy="55" r="4.600" fill="#ff8fa3" opacity=".5"/>
-    ${o.hat ? `<g transform="translate(0 -9)">${o.hat}</g>` : ""}${o.front||""}</svg>`;
-}
+// ---- 첫 화면 메뉴 (그림은 js/look.js)
 const TILES = [
-  {n:"병원", k:["hospital"], bg:"#ffe1e1", svg:pet("shiba",{hat:`<path d="M32 33 q18 -14 36 0 l-2 8 q-16 -8 -32 0z" fill="#fff" stroke="#f3b6b6" stroke-width="1.500"/><path d="M50 27v9M45.500 31.500h9" stroke="#e5484d" stroke-width="3.200" stroke-linecap="round"/>`})},
-  {n:"미용", k:["grooming"], bg:"#ffe0f1", svg:pet("pom",{hat:`<path d="M50 27 l-12 -7 v14z M50 27 l12 -7 v14z" fill="#ff7eb6"/><circle cx="50" cy="27" r="3.400" fill="#e93d82"/>`,front:`<path d="M86 24l2 5 5 2-5 2-2 5-2-5-5-2 5-2z M14 62l1.500 3.500 3.500 1.500-3.500 1.500-1.500 3.500-1.500-3.500-3.500-1.500 3.500-1.500z" fill="#ffc53d"/>`})},
-  {n:"호텔·유치원", k:["boarding"], bg:"#ece2ff", svg:pet("cream",{sleep:1,hat:`<path d="M28 38 q22 -30 44 0z" fill="#8e4ec6"/><circle cx="74" cy="24" r="5" fill="#fff"/><rect x="26" y="36" width="48" height="6" rx="3" fill="#fff"/>`,front:`<text x="82" y="36" font-size="11" font-weight="700" fill="#8e4ec6">z</text><text x="89" y="27" font-size="8" font-weight="700" fill="#8e4ec6">z</text>`})},
-  {n:"용품", k:["shop"], bg:"#fff0c9", svg:pet("corgi",{front:`<g transform="translate(0 -17) rotate(-8 50 82)"><rect x="35" y="78" width="30" height="7" rx="3.500" fill="#fff" stroke="#d9c9b0"/><circle cx="34" cy="78" r="4.200" fill="#fff" stroke="#d9c9b0"/><circle cx="34" cy="85" r="4.200" fill="#fff" stroke="#d9c9b0"/><circle cx="66" cy="78" r="4.200" fill="#fff" stroke="#d9c9b0"/><circle cx="66" cy="85" r="4.200" fill="#fff" stroke="#d9c9b0"/><rect x="36" y="79" width="28" height="5" fill="#fff"/></g>`})},
-  {n:"펫택시", k:["transport"], bg:"#dfeaff", svg:pet("shiba",{front:`<rect x="10" y="72" width="80" height="22" rx="11" fill="#ffc53d"/><rect x="37" y="77" width="26" height="9" rx="2.500" fill="#2e2222"/><text x="50" y="84.300" font-size="7" font-weight="700" fill="#ffc53d" text-anchor="middle">TAXI</text><circle cx="27" cy="94" r="6" fill="#2e2222"/><circle cx="73" cy="94" r="6" fill="#2e2222"/><circle cx="27" cy="94" r="2.200" fill="#fff"/><circle cx="73" cy="94" r="2.200" fill="#fff"/>`})},
-  {n:"애견펜션", k:["stay"], bg:"#d9f1ff", svg:pet("malt",{front:`<rect x="69" y="82" width="22" height="14" fill="#fff" stroke="#0090ff" stroke-width="1.600"/><path d="M65 83 l15 -11 l15 11" fill="none" stroke="#ff6b3d" stroke-width="3.200" stroke-linecap="round" stroke-linejoin="round"/><rect x="77" y="87" width="6" height="9" fill="#0090ff"/>`})},
-  {n:"장례", k:["cremation"], bg:"#eceaf2", svg:pet("malt",{sleep:1,hat:`<ellipse cx="50" cy="19" rx="15" ry="4.500" fill="none" stroke="#ffc53d" stroke-width="3"/>`,front:`<path d="M12 30l1.600 4 4 1.600-4 1.600-1.600 4-1.600-4-4-1.600 4-1.600z M88 28l1.300 3 3 1.300-3 1.300-1.300 3-1.300-3-3-1.300 3-1.300z" fill="#b9b3d6"/>`})},
-  {n:"보험", k:null, bg:"#dcf5ea", svg:pet("munch",{front:`<path d="M68 68 l12 -4 l12 4 v9 q0 10 -12 15 q-12 -5 -12 -15z" fill="#30a46c"/><path d="M76 80 q-4 -5 0 -7 q3 -1 4 2 q1 -3 4 -2 q4 2 0 7 l-4 4z" fill="#fff"/>`})},
-  {n:"약국", k:["pharmacy"], bg:"#d6f5ef", svg:pet("pom",{front:`<g transform="rotate(-28 78 82)"><rect x="62" y="75" width="32" height="14" rx="7" fill="#fff" stroke="#12a594" stroke-width="1.600"/><path d="M78 75 h9 a7 7 0 0 1 0 14 h-9z" fill="#12a594"/></g>`})},
-  {n:"동반 카페", k:["cafe"], bg:"#f6e7d8", svg:pet("munch",{front:`<path d="M64 76 h24 v8 q0 10 -12 10 q-12 0 -12 -10z" fill="#fff" stroke="#ad7f58" stroke-width="1.800"/><path d="M88 79 q8 0 8 5 q0 5 -8 5" fill="none" stroke="#ad7f58" stroke-width="1.800"/><path d="M71 72 q-3 -4 0 -7 M79 72 q-3 -4 0 -7" stroke="#ad7f58" stroke-width="1.600" fill="none" stroke-linecap="round"/>`})},
-  {n:"놀이·전시", k:["exhibition"], bg:"#ffe6d3", svg:pet("corgi",{back:`<path d="M88 34 q-7 24 -18 46" stroke="#c9b8a8" stroke-width="1.400" fill="none"/>`,front:`<ellipse cx="89" cy="20" rx="10" ry="12" fill="#f76b15"/><path d="M86 32h6l-3 4z" fill="#f76b15"/><ellipse cx="85.500" cy="15.500" rx="2.800" ry="3.800" fill="#fff" opacity=".5"/>`})},
-  {n:"여행", k:["tour"], bg:"#ddf3e4", svg:pet("shiba",{shades:1,hat:`<ellipse cx="50" cy="35" rx="35" ry="7" fill="#ffd66b"/><path d="M30 35 q20 -28 40 0z" fill="#ffd66b"/><path d="M31 33 q19 -6 38 0" stroke="#30a46c" stroke-width="3.500" fill="none"/>`})},
-  {n:"문화시설", k:["culture"], bg:"#e4f4dc", svg:pet("black",{hat:`<ellipse cx="50" cy="32" rx="22" ry="9" fill="#e5484d"/><circle cx="50" cy="22" r="3" fill="#e5484d"/>`,front:`<ellipse cx="80" cy="84" rx="14" ry="10" fill="#f3dcbf" stroke="#c9a77c"/><circle cx="74" cy="82" r="2.600" fill="#e5484d"/><circle cx="81" cy="79" r="2.600" fill="#3e63dd"/><circle cx="87" cy="84" r="2.600" fill="#ffc53d"/>`})},
-  {n:"커뮤니티", k:null, bg:"#fff2c2", svg:pet("cream",{front:`<g transform="translate(58 -2) scale(.9)"><path d="M8 4 h28 a6 6 0 0 1 6 6 v10 a6 6 0 0 1 -6 6 h-18 l-8 7 v-7 h-2 a6 6 0 0 1 -6 -6 v-10 a6 6 0 0 1 6 -6z" fill="#fff" stroke="#ffb224" stroke-width="1.800"/><path d="M22 20 q-6 -6 -1 -9 q3 -1 4 2 q1 -3 4 -2 q5 3 -1 9 l-3 3z" fill="#ff6b3d"/></g>`})},
-  {n:"내 주변", k:"near", bg:"#ffd9c9", svg:pet("pom",{front:`<path d="M82 60 a12 12 0 0 1 12 12 q0 9 -12 22 q-12 -13 -12 -22 a12 12 0 0 1 12 -12z" fill="#ff6b3d"/><circle cx="82" cy="72" r="4.500" fill="#fff"/>`})}
+  {n:"병원", k:["hospital"], svg:LOOK.icon("hospital")},
+  {n:"미용", k:["grooming"], svg:LOOK.icon("grooming")},
+  {n:"호텔·유치원", k:["boarding"], svg:LOOK.icon("boarding")},
+  {n:"용품", k:["shop"], svg:LOOK.icon("shop")},
+  {n:"펫택시", k:["transport"], svg:LOOK.icon("transport")},
+  {n:"애견펜션", k:["stay"], svg:LOOK.icon("stay")},
+  {n:"장례", k:["cremation"], svg:LOOK.icon("cremation")},
+  {n:"보험", k:null, svg:LOOK.icon("insurance")},
+  {n:"약국", k:["pharmacy"], svg:LOOK.icon("pharmacy")},
+  {n:"동반 카페", k:["cafe"], svg:LOOK.icon("cafe")},
+  {n:"놀이·전시", k:["exhibition"], svg:LOOK.icon("exhibition")},
+  {n:"여행", k:["tour"], svg:LOOK.icon("tour")},
+  {n:"문화시설", k:["culture"], svg:LOOK.icon("culture")},
+  {n:"커뮤니티", k:null, svg:LOOK.icon("community")},
+  {n:"내 주변", k:"near", svg:LOOK.icon("near")}
 ];
 const KT = {}; TILES.forEach(t => Array.isArray(t.k) && t.k.forEach(k => KT[k] = t));
 document.head.appendChild(Object.assign(document.createElement("style"), {textContent: Object.entries(KT).map(([k,t]) =>
-  `.th-${k}{background-color:${t.bg};background-image:url("data:image/svg+xml,${encodeURIComponent(t.svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '))}")}`).join("")}));
+  `.th-${k}{background-image:url("data:image/svg+xml,${encodeURIComponent(t.svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '))}")}`).join("")}));
 const toast = m => { const t = $("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), Math.max(1800, m.length * 90)); };   // 긴 안내는 끝까지 읽을 만큼
 async function enter(kinds) {
   if (kinds) on = new Set(kinds);
@@ -262,13 +216,12 @@ async function enter(kinds) {
   if (map) { map.relayout(); await Promise.all([...on].map(load)); draw(); }
 }
 function home() {
-  $("hbrand").textContent = APP.name;
-  $("mascot").outerHTML = pet("pom");
+  $("mascot").outerHTML = LOOK.logo("logo");
   const g = $("grid");
   TILES.forEach(t => {
-    const b = document.createElement("button"); b.className = "tile"; b.style.background = t.bg;
+    const b = document.createElement("button"); b.className = "tile";
     const cnt = Array.isArray(t.k) ? t.k.reduce((a,k) => a + (COUNTS[k]||0), 0) : 0;
-    b.innerHTML = (t.k ? "" : `<span class="soon">준비 중</span>`) + t.svg + `<b>${t.n}</b><small data-k="${Array.isArray(t.k) ? t.k.join(",") : ""}">${cnt ? cnt.toLocaleString() + "곳" : ""}</small>`;
+    b.innerHTML = `<span class="pic">${t.svg}${t.k ? "" : `<i class="soon">준비 중</i>`}</span><b>${t.n}</b><small data-k="${Array.isArray(t.k) ? t.k.join(",") : ""}">${cnt ? cnt.toLocaleString() + "곳" : ""}</small>`;
     b.onclick = () => {
       if (!t.k) return toast(t.n + "은(는) 곧 열려요. 조금만 기다려 주세요!");
       if (t.k === "near") { enter(["hospital","grooming","boarding","shop"]); $("near").click(); return; }
@@ -331,7 +284,7 @@ function chips() {
 function tags(p) {
   const order = Object.keys(KINDS);
   const ks = [p.kind, ...(p.also || [])].sort((a,b) => order.indexOf(a) - order.indexOf(b));
-  return ks.map(k => `<span class="tag" style="background:${KINDS[k].c}">${k === p.kind ? esc(p.label) : KINDS[k].n}</span>`).join("");
+  return ks.map(k => `<span class="tag">${k === p.kind ? esc(p.label) : KINDS[k].n}</span>`).join("");
 }
 const Q = p => encodeURIComponent(p.name + " " + p.addr.split(" ").slice(0,3).join(" "));
 
@@ -392,7 +345,7 @@ async function loadOwner(p) {
   const hp = okUrl(si.homepage);
   if (hp) { const w = $("sweb"); w.href = hp; w.classList.remove("off"); }
   if (/^https:\/\/(pf|open)\.kakao\.com\//.test(si.kakao || ""))
-    $("skakao").innerHTML = `<a class="kakao" target="_blank" rel="noopener" href="${esc(si.kakao)}">💬 카카오톡으로 문의하기</a>`;
+    $("skakao").innerHTML = `<a class="kakao" target="_blank" rel="noopener" href="${esc(si.kakao)}">${LOOK.ui("chat")} 카카오톡으로 문의하기</a>`;
   const ph = (si.photos || []).map(MP.photoUrl), prices = Array.isArray(si.prices) ? si.prices : [];
   if (!ph.length && !si.intro && !prices.length) return;
   $("sowner").innerHTML = `<div class="card"><h3>사장님 소식</h3>
@@ -415,10 +368,10 @@ async function loadReviews(p) {
   if (curStore !== p.id) return;
   if (error) { box.innerHTML = `<div class="rv" style="color:var(--sub)">후기를 불러오지 못했어요. ${esc(MP.say(error))}</div>`; return; }
   const vis = data.filter(r => !r.hidden);
-  $("rvsum").textContent = vis.length ? `🐾 ${(vis.reduce((a, r) => a + r.rating, 0) / vis.length).toFixed(1)} · ${vis.length}개` : "";
+  $("rvsum").innerHTML = vis.length ? `${LOOK.ui("paw")} ${(vis.reduce((a, r) => a + r.rating, 0) / vis.length).toFixed(1)} · ${vis.length}개` : "";
   box.innerHTML = data.length ? data.map(r => {
     const ph = (r.photos || []).map(MP.photoUrl), svc = [r.service ? esc(r.service) : "", r.price != null ? won(r.price) : ""].filter(Boolean).join(" · ");
-    return `<div class="rv"><div class="rvtop"><b>${esc((r.profiles && r.profiles.nickname) || "반려인")}</b><span>${"🐾".repeat(r.rating)}</span><small>${esc(MP.ymd(r.created_at))}</small>
+    return `<div class="rv"><div class="rvtop"><b>${esc((r.profiles && r.profiles.nickname) || "반려인")}</b><span role="img" aria-label="${+r.rating}점">${LOOK.ui("paw").repeat(r.rating)}</span><small>${esc(MP.ymd(r.created_at))}</small>
         ${u && u.user.id === r.user_id ? `<button class="rvdel" data-id="${r.id}">지우기</button>` : ""}</div>
       ${svc ? `<div class="rvsvc">${svc}</div>` : ""}
       <div class="rvbody">${esc(r.body)}</div>
@@ -491,7 +444,7 @@ function paintStats() {
   document.querySelectorAll("#list .rvs").forEach(el => {
     let n = 0, sum = 0;
     el.dataset.ids.split(",").forEach(id => { const s = stats.get(id); if (s && s[0]) { n += s[0]; sum += s[0] * s[1]; } });
-    el.textContent = n ? ` · 🐾 ${(sum / n).toFixed(1)} (${n})` : ""; });
+    el.innerHTML = n ? ` · ${LOOK.ui("paw")} ${(sum / n).toFixed(1)} (${n})` : ""; });
 }
 function loadStats() {
   clearTimeout(statT); if (!MP.sb) return;
@@ -514,12 +467,12 @@ function openStore(p, push = true) {
   const t = KT[p.kind], q = Q(p), tel = p.tel ? p.tel.replace(/[^0-9+]/g, "") : "", web = okUrl(p.web);
   $("sbody").innerHTML = `
     <div class="sbar"><button id="sback">← 뒤로</button><button id="sshare">공유</button></div>
-    <div class="hero" style="background:${t.bg}">${t.svg}<h2>${esc(p.name)}</h2><div>${tags(p)}</div></div>
+    <div class="hero">${t.svg}<h2>${esc(p.name)}</h2><div>${tags(p)}</div></div>
     <div class="acts4">
-      <a class="act main${tel ? "" : " off"}" id="scall" ${tel ? `href="tel:${tel}"` : ""}><i>📞</i><span>${tel ? "전화하기" : "확인 중…"}</span></a>
-      <a class="act" target="_blank" rel="noopener" href="https://map.kakao.com/link/to/${encodeURIComponent(p.name)},${p.lat},${p.lng}"><i>🧭</i>길찾기</a>
-      <a class="act${web ? "" : " off"}" id="sweb" target="_blank" rel="noopener" ${web ? `href="${esc(web)}"` : ""}><i>🏠</i>홈페이지</a>
-      <button class="act" id="smapgo"><i>🗺️</i>지도에서</button>
+      <a class="act main${tel ? "" : " off"}" id="scall" ${tel ? `href="tel:${tel}"` : ""}><i>${LOOK.ui("phone")}</i><span>${tel ? "전화하기" : "확인 중…"}</span></a>
+      <a class="act" target="_blank" rel="noopener" href="https://map.kakao.com/link/to/${encodeURIComponent(p.name)},${p.lat},${p.lng}"><i>${LOOK.ui("way")}</i>길찾기</a>
+      <a class="act${web ? "" : " off"}" id="sweb" target="_blank" rel="noopener" ${web ? `href="${esc(web)}"` : ""}><i>${LOOK.ui("home")}</i>홈페이지</a>
+      <button class="act" id="smapgo"><i>${LOOK.ui("map")}</i>지도에서</button>
     </div>
     <div id="skakao"></div>
     <div id="sowner"></div>
@@ -530,13 +483,13 @@ function openStore(p, push = true) {
       <a id="skmap" target="_blank" rel="noopener" href="https://map.kakao.com/?q=${q}">카카오맵 후기</a>
       <a target="_blank" rel="noopener" href="https://map.naver.com/p/search/${q}">네이버 후기</a></div></div>
     <div class="card"><div class="rvhead"><h3>${esc(APP.name)} 후기</h3><span id="rvsum"></span></div>
-      <button class="rvwrite" id="rvwrite">🐾 후기 쓰기</button>
+      <button class="rvwrite" id="rvwrite">${LOOK.ui("paw")} 후기 쓰기</button>
       <div id="rvform" hidden>
-        <div class="stars" id="rvstars">${[1,2,3,4,5].map(n => `<button data-n="${n}" class="on" aria-label="${n}점">🐾</button>`).join("")}</div>
+        <div class="stars" id="rvstars">${[1,2,3,4,5].map(n => `<button data-n="${n}" class="on" aria-label="${n}점">${LOOK.ui("paw")}</button>`).join("")}</div>
         <textarea id="rvtext" maxlength="1000" placeholder="다녀온 이야기를 들려주세요 (친절했나요? 아이가 편안해했나요?)"></textarea>
         <div class="rvrow"><input id="rvsvc" maxlength="40" placeholder="받은 서비스 (예: 소형견 전체미용)"><input id="rvprice" inputmode="numeric" maxlength="11" placeholder="낸 금액 (원)"></div>
         <div class="rvphotos" id="rvprev"></div>
-        <label class="rvadd">📷 사진 올리기 (최대 3장)<input id="rvfiles" type="file" accept="image/*" multiple hidden></label>
+        <label class="rvadd">${LOOK.ui("camera")} 사진 올리기 (최대 3장)<input id="rvfiles" type="file" accept="image/*" multiple hidden></label>
         <button id="rvsend">후기 올리기</button>
         <div class="note">별명으로 올라가고 모든 손님이 볼 수 있어요. 낸 금액을 적어 주시면 다른 반려인에게 큰 도움이 돼요.</div>
       </div>

@@ -97,23 +97,23 @@
     if (cssOn) return; cssOn = true;
     document.head.appendChild(Object.assign(document.createElement("style"), { textContent: `
       .mp-dim{position:fixed;inset:0;z-index:200;background:rgba(20,22,30,.45);display:flex;align-items:flex-end;justify-content:center}
-      .mp-sheet{width:100%;max-width:480px;max-height:92vh;overflow:auto;background:#fffaf4;border-radius:24px 24px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -6px 30px rgba(0,0,0,.18)}
+      .mp-sheet{width:100%;max-width:480px;max-height:92vh;overflow:auto;background:#fff;border-radius:24px 24px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -6px 30px rgba(0,0,0,.18)}
       .mp-sheet h3{margin:0 0 4px;font-size:19px;letter-spacing:-.3px}
-      .mp-sub{margin:0 0 14px;color:#7a6a5c;font-size:13px;line-height:1.5}
+      .mp-sub{margin:0 0 14px;color:#6f6365;font-size:13px;line-height:1.5}
       .mp-tabs{display:flex;gap:6px;margin-bottom:12px}
-      .mp-tabs button{flex:1;padding:10px;border:0;border-radius:12px;background:#f1ebe4;font:inherit;font-size:14px;font-weight:700;color:#7a6a5c;cursor:pointer}
-      .mp-tabs button.on{background:#ff6b3d;color:#fff}
+      .mp-tabs button{flex:1;padding:10px;border:0;border-radius:12px;background:#f4efef;font:inherit;font-size:14px;font-weight:700;color:#6f6365;cursor:pointer}
+      .mp-tabs button.on{background:#b5434b;color:#fff}
       [hidden]{display:none!important}
-      .mp-in{display:block;width:100%;margin:0 0 8px;padding:13px 14px;border:2px solid #ffe3d1;border-radius:14px;font:inherit;font-size:16px;background:#fff;outline:none;box-sizing:border-box}
-      .mp-in:focus{border-color:#ff6b3d}
-      .mp-go{width:100%;margin-top:4px;padding:14px;border:0;border-radius:14px;background:#1d2330;color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+      .mp-in{display:block;width:100%;margin:0 0 8px;padding:13px 14px;border:2px solid #f3dada;border-radius:14px;font:inherit;font-size:16px;background:#fff;outline:none;box-sizing:border-box}
+      .mp-in:focus{border-color:#b5434b}
+      .mp-go{width:100%;margin-top:4px;padding:14px;border:0;border-radius:14px;background:#2a2326;color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
       .mp-go:disabled{opacity:.5}
-      .mp-msg{min-height:18px;margin:8px 2px 0;font-size:13px;color:#d2521f;line-height:1.5}
+      .mp-msg{min-height:18px;margin:8px 2px 0;font-size:13px;color:#b5434b;line-height:1.5}
       .mp-x{float:right;border:0;background:none;font-size:24px;color:#98a2b3;cursor:pointer;line-height:1;padding:0 2px}
-      .mp-fine{margin-top:10px;font-size:12px;color:#7a6a5c;line-height:1.6}
-      .mp-fine a{color:#7a6a5c;font-weight:700}
+      .mp-fine{margin-top:10px;font-size:12px;color:#6f6365;line-height:1.6}
+      .mp-fine a{color:#6f6365;font-weight:700}
       .mp-row{display:flex;justify-content:space-between;gap:10px;margin-top:12px}
-      .mp-lk{border:0;background:none;font:inherit;font-size:13px;color:#7a6a5c;text-decoration:underline;cursor:pointer;padding:6px 2px}
+      .mp-lk{border:0;background:none;font:inherit;font-size:13px;color:#6f6365;text-decoration:underline;cursor:pointer;padding:6px 2px}
       .mp-lk:disabled{opacity:.5}
       .mp-view{position:fixed;inset:0;z-index:210;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center}
       .mp-view img{max-width:100%;max-height:88vh;object-fit:contain}

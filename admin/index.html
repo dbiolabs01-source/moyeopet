@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>모여펫 사장님</title>
-<meta name="theme-color" content="#ff6b3d">
+<meta name="theme-color" content="#f09292">
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -13,12 +13,12 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="모여펫 사장님">
 <style>
-  :root { --ink:#1d2330; --sub:#7a6a5c; --line:#eee4da; --bg:#fffaf4; --brand:#ff6b3d; }
+  :root { --ink:#2a2326; --sub:#6f6365; --line:#ece4e4; --bg:#faf7f7; --brand:#b5434b; }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
   html,body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif; }
-  .top { position:sticky; top:0; z-index:5; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:calc(10px + env(safe-area-inset-top)) 16px 10px; background:rgba(255,250,244,.94); backdrop-filter:blur(8px); border-bottom:1px solid var(--line); }
-  .top b { font-size:17px; color:var(--brand); letter-spacing:-.3px; }
+  .top { position:sticky; top:0; z-index:5; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:calc(10px + env(safe-area-inset-top)) 16px 10px; background:rgba(255,255,255,.94); backdrop-filter:blur(8px); border-bottom:1px solid var(--line); }
+  .top b img { width:34px; height:34px; border-radius:50%; margin-right:8px; } .top b { display:flex; align-items:center; font-size:17px; color:var(--brand); letter-spacing:-.3px; }
   #who { font-size:13px; color:var(--sub); text-align:right; }
   #who button { margin-left:6px; border:1px solid var(--line); background:#fff; border-radius:999px; padding:5px 10px; font:inherit; font-size:12px; cursor:pointer; }
   main { max-width:560px; margin:0 auto; padding:14px 14px calc(96px + env(safe-area-inset-bottom)); }
@@ -30,13 +30,16 @@
   .kind { font-size:12px; color:var(--brand); font-weight:700; }
   .sub { color:var(--sub); font-size:13px; line-height:1.55; }
   .sub a { color:var(--sub); font-weight:700; }
+  .ui { width:1.15em; height:1.15em; vertical-align:-.2em; flex:none; }
+  .paws { color:#f09292; }
+  .hero .lg { width:132px; height:132px; border-radius:50%; display:block; margin:0 auto 14px; }
   .pad { padding:8px 4px; }
-  .link { display:inline-block; margin-top:6px; color:#d2521f; font-weight:700; text-decoration:none; }
+  .link { display:inline-block; margin-top:6px; color:#b5434b; font-weight:700; text-decoration:none; }
   .empty { text-align:center; color:var(--sub); line-height:1.8; padding:26px 16px; }
   .loading { color:var(--sub); padding:20px 4px; }
   label { display:block; margin:0 0 10px; font-size:13px; color:var(--sub); font-weight:600; }
-  label small.warn { color:#d2521f; font-weight:600; }
-  input,select,textarea { display:block; width:100%; margin-top:5px; padding:12px 13px; border:2px solid #ffe3d1; border-radius:13px; font:inherit; font-size:16px; color:var(--ink); background:#fff; outline:none; }
+  label small.warn { color:#b5434b; font-weight:600; }
+  input,select,textarea { display:block; width:100%; margin-top:5px; padding:12px 13px; border:2px solid #f3dada; border-radius:13px; font:inherit; font-size:16px; color:var(--ink); background:#fff; outline:none; }
   input:focus,select:focus,textarea:focus { border-color:var(--brand); }
   textarea { min-height:88px; resize:vertical; }
   .in { margin:0 0 10px; }
@@ -55,13 +58,13 @@
   .kinds button.on { background:var(--ink); border-color:var(--ink); color:#fff; }
   .pick { cursor:pointer; } .pick b { font-size:15px; }
   .phs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-bottom:10px; }
-  .ph { position:relative; aspect-ratio:1; } .ph img { width:100%; height:100%; object-fit:cover; border-radius:12px; background:#f1ebe4; }
-  .ph button { position:absolute; top:4px; right:4px; width:26px; height:26px; border:0; border-radius:50%; background:rgba(29,35,48,.85); color:#fff; font-size:15px; line-height:26px; padding:0; cursor:pointer; }
+  .ph { position:relative; aspect-ratio:1; } .ph img { width:100%; height:100%; object-fit:cover; border-radius:12px; background:#f4efef; }
+  .ph button { position:absolute; top:4px; right:4px; width:26px; height:26px; border:0; border-radius:50%; background:rgba(42,35,38,.85); color:#fff; font-size:15px; line-height:26px; padding:0; cursor:pointer; }
   .ph button.lf { left:4px; right:auto; }
-  .ph:first-child::after { content:"대표 사진"; position:absolute; left:6px; bottom:6px; padding:2px 7px; border-radius:999px; background:rgba(255,107,61,.92); color:#fff; font-size:11px; font-weight:700; }
-  .add { display:block; padding:12px; border:2px dashed #ffcfb4; border-radius:13px; text-align:center; color:#d2521f; font-size:14px; cursor:pointer; margin:0; }
+  .ph:first-child::after { content:"대표 사진"; position:absolute; left:6px; bottom:6px; padding:2px 7px; border-radius:999px; background:rgba(181,67,75,.92); color:#fff; font-size:11px; font-weight:700; }
+  .add { display:block; padding:12px; border:2px dashed #eeb9b9; border-radius:13px; text-align:center; color:#b5434b; font-size:14px; cursor:pointer; margin:0; }
   .pr { display:flex; gap:6px; margin-bottom:6px; } .pr input { margin:0; padding:10px 11px; font-size:16px; } .pr input:first-child { flex:1.4; } .pr input:nth-child(2) { flex:1; }
-  .pr button { flex:none; width:38px; border:0; background:#f1ebe4; border-radius:11px; font-size:16px; cursor:pointer; }
+  .pr button { flex:none; width:38px; border:0; background:#f4efef; border-radius:11px; font-size:16px; cursor:pointer; }
   .dim { opacity:.6; }
   .body { margin:6px 0 0; font-size:14px; line-height:1.55; white-space:pre-line; word-break:break-word; }
   .mini { display:flex; gap:6px; margin-top:8px; } .mini img { width:64px; height:64px; object-fit:cover; border-radius:9px; }
@@ -72,20 +75,21 @@
   #tabs { position:fixed; left:0; right:0; bottom:0; z-index:6; display:flex; justify-content:center; background:#fff; border-top:1px solid var(--line); padding:4px 4px calc(4px + env(safe-area-inset-bottom)); }
   #tabs:empty { display:none; }
   #tabs button { position:relative; flex:1; max-width:110px; border:0; background:none; padding:6px 2px; font:inherit; font-size:11px; color:var(--sub); cursor:pointer; }
-  #tabs button i { display:block; font-style:normal; font-size:21px; line-height:1.2; filter:grayscale(1); opacity:.6; }
-  #tabs button.on { color:var(--ink); font-weight:700; } #tabs button.on i { filter:none; opacity:1; }
+  #tabs button i { display:block; font-style:normal; font-size:21px; line-height:1.2; opacity:.85; }
+  #tabs button.on { color:var(--ink); font-weight:700; } #tabs button.on i { color:var(--brand); opacity:1; }
   #tabs button[data-n]:not([data-n=""])::after { content:attr(data-n); position:absolute; top:2px; left:calc(50% + 6px); min-width:18px; padding:1px 5px; border-radius:999px; background:#e5484d; color:#fff; font-size:11px; font-weight:700; }
-  #toast { position:fixed; left:50%; bottom:calc(86px + env(safe-area-inset-bottom)); transform:translateX(-50%); max-width:92vw; background:#1d2330; color:#fff; padding:11px 18px; border-radius:999px; font-size:14px; z-index:300; opacity:0; pointer-events:none; transition:opacity .2s; text-align:center; }
+  #toast { position:fixed; left:50%; bottom:calc(86px + env(safe-area-inset-bottom)); transform:translateX(-50%); max-width:92vw; background:#2a2326; color:#fff; padding:11px 18px; border-radius:999px; font-size:14px; z-index:300; opacity:0; pointer-events:none; transition:opacity .2s; text-align:center; }
   #toast.on { opacity:1; }
 </style>
 </head>
 <body>
-<header class="top"><b>모여펫 사장님</b><span id="who"></span></header>
+<header class="top"><b><img src="icon-192.png" alt="">모여펫 사장님</b><span id="who"></span></header>
 <main id="main"><div class="loading">불러오는 중…</div></main>
 <nav id="tabs"></nav>
 <div id="toast" role="status"></div>
 <script src="../config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js" integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5" crossorigin="anonymous"></script>
+<script src="../js/look.js"></script>
 <script src="../js/sb.js"></script>
 <script>
 // 모여펫 관리 앱: 사장님은 내 가게 정보를 직접 올리고, 대표는 승인·후기 관리·현황을 본다.
@@ -93,7 +97,7 @@
 const $ = s => document.querySelector(s), esc = MP.esc;
 const KINDS = { hospital:"동물병원", grooming:"미용", boarding:"호텔·유치원", transport:"펫택시", pharmacy:"동물약국", cremation:"장례",
   exhibition:"펫카페·전시", shop:"용품점", cafe:"동반 카페·식당", stay:"동반 펜션·숙소", tour:"동반 여행·장소", culture:"동반 문화시설" };
-const STATUS = { pending:["심사 중","#b4501f","#fff1e6"], approved:["승인됨","#1d7a4a","#e3f6ea"], rejected:["승인 안 됨","#6b7280","#eef0f3"] };
+const STATUS = { pending:["심사 중","#b5434b","#fdeeee"], approved:["승인됨","#1d7a4a","#e3f6ea"], rejected:["승인 안 됨","#6b7280","#eef0f3"] };
 const chip = s => `<span class="st" style="color:${STATUS[s][1]};background:${STATUS[s][2]}">${STATUS[s][0]}</span>`;
 const bizFmt = b => String(b).replace(/^(\d{3})(\d{2})(\d{5})$/, "$1-$2-$3");
 const shopLink = (kind, id) => `../#s=${encodeURIComponent(kind)}/${encodeURIComponent(id)}`;
@@ -101,8 +105,8 @@ const toast = m => { const t = $("#toast"); t.textContent = m; t.classList.add("
 let me = null, tab = "mine";
 
 const TABS = [
-  { k:"mine", i:"🏪", n:"내 가게" }, { k:"find", i:"🔎", n:"가게 찾기" }, { k:"new", i:"➕", n:"새 가게" },
-  { k:"todo", i:"✅", n:"승인", admin:1 }, { k:"rv", i:"💬", n:"후기", admin:1 }, { k:"stat", i:"📊", n:"현황", admin:1 }];
+  { k:"mine", i:LOOK.ui("shop"), n:"내 가게" }, { k:"find", i:LOOK.ui("find"), n:"가게 찾기" }, { k:"new", i:LOOK.ui("plus"), n:"새 가게" },
+  { k:"todo", i:LOOK.ui("check"), n:"승인", admin:1 }, { k:"rv", i:LOOK.ui("chat"), n:"후기", admin:1 }, { k:"stat", i:LOOK.ui("chart"), n:"현황", admin:1 }];
 function nav() {
   $("#tabs").innerHTML = TABS.filter(t => !t.admin || (me && me.admin))
     .map(t => `<button data-k="${t.k}" class="${t.k === tab ? "on" : ""}"><i>${t.i}</i>${t.n}</button>`).join("");
@@ -137,7 +141,7 @@ function who() {   // 오른쪽 위: 별명 · 내 정보(별명 바꾸기·로�
 
 function welcome() {
   const claim = /^#claim=/.test(location.hash);
-  $("#main").innerHTML = `<section class="hero"><div class="icon">🏪</div>
+  $("#main").innerHTML = `<section class="hero"><img class="lg" src="icon-512.png" alt="모여펫">
     <h2>${claim ? "내 가게를 직접 꾸며 보세요" : "사장님, 내 가게를 직접 꾸며 보세요"}</h2>
     <p>모여펫 손님 화면의 내 가게에 사진·가격표·카카오톡 문의를 직접 올릴 수 있어요.<br>가게가 목록에 없으면 새로 올릴 수도 있어요.</p>
     <button class="btn main big" id="lg">로그인 · 가입하고 시작하기</button>
@@ -268,7 +272,7 @@ async function editor(s, key = MP.sid(s)) {
   $("#ed").className = "";
   $("#ed").innerHTML = `
     <section class="card"><h3>사진 <small>최대 10장 · 첫 장이 대표 사진 · ‹ 로 순서 바꾸기</small></h3><div class="phs" id="phs"></div>
-      <label class="add">📷 사진 올리기<input id="pf" type="file" accept="image/*" multiple hidden></label></section>
+      <label class="add">${LOOK.ui("camera")} 사진 올리기<input id="pf" type="file" accept="image/*" multiple hidden></label></section>
     <section class="card"><h3>가격표 <small>최대 30줄</small></h3><div id="prs"></div>
       <button class="btn" id="padd">+ 줄 추가</button>
       <p class="sub">예: 소형견 전체미용 · 45,000원~ &nbsp;/&nbsp; 몸무게·털 상태에 따라 다르면 '~'나 '상담'으로 적어도 돼요.</p></section>
@@ -471,7 +475,7 @@ async function reviews() {
   $("#rl").className = "";
   $("#rl").innerHTML = data.map(r => `<section class="card${r.hidden ? " dim" : ""}" data-id="${r.id}">
       <div class="sub">${esc(r.store_name)} · ${esc(MP.ymd(r.created_at))}</div>
-      <div><b>${esc((r.profiles && r.profiles.nickname) || "")}</b> ${"🐾".repeat(r.rating)} ${r.hidden ? `<span class="st" style="color:#6b7280;background:#eef0f3">숨김</span>` : ""}</div>
+      <div><b>${esc((r.profiles && r.profiles.nickname) || "")}</b> <span class="paws" role="img" aria-label="${+r.rating}점">${LOOK.ui("paw").repeat(r.rating)}</span> ${r.hidden ? `<span class="st" style="color:#6b7280;background:#eef0f3">숨김</span>` : ""}</div>
       ${r.service || r.price != null ? `<div class="sub">${esc(r.service || "")}${r.service && r.price != null ? " · " : ""}${r.price != null ? Number(r.price).toLocaleString() + "원" : ""}</div>` : ""}
       <p class="body">${esc(r.body)}</p>
       ${(r.photos || []).length ? `<div class="mini">${r.photos.map(p => `<img src="${esc(MP.photoUrl(p))}" alt="" loading="lazy">`).join("")}</div>` : ""}
@@ -520,11 +524,11 @@ function installHint() {
   const ua = navigator.userAgent;
   const ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);   // 아이패드는 맥으로 보인다
   const kakaoApp = /KAKAOTALK/i.test(ua), inApp = kakaoApp || /NAVER\(inapp|Instagram|FBAN|FBAV|Line\//i.test(ua);
-  el.innerHTML = kakaoApp ? `📲 카카오톡 안에서는 앱 설치가 안 돼요.<br><a class="btn" href="kakaotalk://web/openExternal?url=${encodeURIComponent(location.href)}">기본 브라우저로 열기</a>`
-    : inApp ? `📲 이 앱 안에서는 앱 설치가 안 돼요. 메뉴에서 <b>다른 브라우저로 열기</b>를 눌러 주세요.`
-    : deferred ? `<button class="btn" id="instb">📲 휴대폰에 앱으로 설치</button>`
-    : ios ? `📲 앱처럼 쓰기: 사파리의 <b>공유</b> 버튼 → <b>홈 화면에 추가</b>`
-    : `📲 앱처럼 쓰기: 브라우저 메뉴(⋮) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>`;
+  el.innerHTML = kakaoApp ? `${LOOK.ui("app")} 카카오톡 안에서는 앱 설치가 안 돼요.<br><a class="btn" href="kakaotalk://web/openExternal?url=${encodeURIComponent(location.href)}">기본 브라우저로 열기</a>`
+    : inApp ? `${LOOK.ui("app")} 이 앱 안에서는 앱 설치가 안 돼요. 메뉴에서 <b>다른 브라우저로 열기</b>를 눌러 주세요.`
+    : deferred ? `<button class="btn" id="instb">${LOOK.ui("app")} 휴대폰에 앱으로 설치</button>`
+    : ios ? `${LOOK.ui("app")} 앱처럼 쓰기: 사파리의 <b>공유</b> 버튼 → <b>홈 화면에 추가</b>`
+    : `${LOOK.ui("app")} 앱처럼 쓰기: 브라우저 메뉴(⋮) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>`;
   const b = $("#instb"); if (b) b.onclick = async () => { deferred.prompt(); await deferred.userChoice; deferred = null; installHint(); };
 }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

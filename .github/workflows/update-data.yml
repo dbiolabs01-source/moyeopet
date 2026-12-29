@@ -83,6 +83,14 @@ jobs:
           KEY=$(python3 -c "import re;print(re.search(r'supabaseKey:\s*\"([^\"]+)\"',open('config.js').read()).group(1))")
           curl -fsS --max-time 30 -o /dev/null -w "서버 응답 %{http_code}\n" "$URL/rest/v1/reviews?select=id&limit=1" -H "apikey: $KEY"
 
+      - name: 필요 없어진 사업자등록증 사진 지우기
+        # 무엇을 지울지는 서버가 정한다(승인 안 된 신청, 취소·탈퇴로 신청이 없어진 것). 여기서는 부르기만 한다.
+        if: always()
+        run: |
+          URL=$(python3 -c "import re;print(re.search(r'supabaseUrl:\s*\"([^\"]+)\"',open('config.js').read()).group(1))")
+          KEY=$(python3 -c "import re;print(re.search(r'supabaseKey:\s*\"([^\"]+)\"',open('config.js').read()).group(1))")
+          curl -fsS --max-time 60 -X POST -o /dev/null -w "서버 응답 %{http_code}\n" "$URL/functions/v1/check-claim" -H "apikey: $KEY" -H "Content-Type: application/json" -H "x-region: ap-northeast-2" -d '{"sweep":true}'
+
       - name: 이 장치가 60일 뒤에 꺼지지 않게 하기
         # 깃허브 공식 안내: 공개 저장소에 60일 동안 활동이 없으면 예약 실행이 저절로 꺼진다.
         #   https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows

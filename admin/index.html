@@ -68,6 +68,7 @@
   .dim { opacity:.6; }
   .body { margin:6px 0 0; font-size:14px; line-height:1.55; white-space:pre-line; word-break:break-word; }
   .mini { display:flex; gap:6px; margin-top:8px; } .mini img { width:64px; height:64px; object-fit:cover; border-radius:9px; }
+  .agree { display:flex; gap:10px; align-items:flex-start; padding:12px; border-radius:13px; background:#ECF2EE; font-size:13px; line-height:1.55; } .agree input { width:22px; height:22px; flex:none; margin:0; accent-color:#0F4D3A; }
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .num { text-align:center; } .num b { display:block; font-size:28px; color:var(--brand); } .num span { font-size:13px; color:var(--sub); }
   .hero { text-align:center; padding:26px 10px; } .hero .icon { font-size:56px; } .hero h2 { font-size:21px; letter-spacing:-.4px; margin:8px 0; } .hero p { color:var(--sub); line-height:1.65; font-size:14px; margin:0 0 18px; }
@@ -91,7 +92,7 @@
 <script src="../config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js" integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5" crossorigin="anonymous"></script>
 <script src="../js/look.js?v=2"></script>
-<script src="../js/sb.js?v=2"></script>
+<script src="../js/sb.js?v=3"></script>
 <script>
 // 모여펫 관리 앱: 사장님은 내 가게 정보를 직접 올리고, 대표는 승인·후기 관리·현황을 본다.
 // 무엇을 볼 수 있고 고칠 수 있는지는 서버의 행 단위 규칙이 정한다(화면에서 숨기는 것은 편의일 뿐).
@@ -107,6 +108,44 @@ const telKey = t => String(t || "").replace(/[^0-9]/g, "").replace(/^82/, "0");
 const bizFmt = b => String(b).replace(/^(\d{3})(\d{2})(\d{5})$/, "$1-$2-$3");
 const shopLink = (kind, id) => `../#s=${encodeURIComponent(kind)}/${encodeURIComponent(id)}`;
 const toast = m => { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2200); };
+// ---- 사업자 정보 칸 (가게 신청과 새 가게가 같이 쓴다)
+const bizHtml = () => `
+      <label>사업자등록번호 (숫자 10자리)<input id="biz" inputmode="numeric" maxlength="12" placeholder="000-00-00000" autocomplete="off"></label>
+      <label>상호 (사업자등록증에 적힌 그대로)<input id="bname" maxlength="80" autocomplete="off"></label>
+      <div class="grid2"><label>대표자 이름<input id="bceo" maxlength="40" autocomplete="off"></label>
+      <label>개업일 (8자리)<input id="bopen" inputmode="numeric" maxlength="10" placeholder="20150302" autocomplete="off"></label></div>
+      <label class="add" id="bdoc">${LOOK.ui("camera")} <span id="bdt">사업자등록증 사진 올리기</span><input id="bfile" type="file" accept="image/*" hidden></label>
+      <p class="sub">본인과 모여펫 운영자만 봐요. <b>주민등록번호가 보이면 가리고</b> 찍어 주세요. PDF는 화면을 캡처해서 올리면 돼요.</p>
+      <label>연락받을 전화번호<input id="ct" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000"></label>
+      <label class="agree"><input id="bnts" type="checkbox"><span><b>국세청 자동 확인에 동의해요 (선택)</b><br>사업자등록번호·상호·대표자 이름·개업일을 공공데이터포털을 거쳐 국세청에 보내 맞는지 확인해요. 확인한 뒤의 보관은 국세청과 공공데이터포털이 정한 기간을 따라요. 가게까지 분명히 맞으면 바로 승인돼요. 동의하지 않으면 운영자가 직접 확인해 시간이 더 걸려요.</span></label>`;
+function bizBind() { $("#bfile").onchange = () => { const f = $("#bfile").files[0]; $("#bdt").textContent = f ? "✓ 사진을 골랐어요. 다시 고르려면 누르세요" : "사업자등록증 사진 올리기"; }; }
+const openDate = t => { const d = String(t).replace(/[^0-9]/g, ""), m = d.match(/^(\d{4})(\d{2})(\d{2})$/); if (!m) return null;
+  const x = new Date(Date.UTC(+m[1], m[2] - 1, +m[3])), iso = `${m[1]}-${m[2]}-${m[3]}`; return +m[1] >= 1900 && !isNaN(x) && x.toISOString().slice(0, 10) === iso && x <= Date.now() + 864e5 ? iso : null; };
+function bizRead() {   // 틀린 칸이 있으면 알려 주고 null
+  const no = m => (toast(m), null), biz = $("#biz").value.replace(/[^0-9]/g, ""), ct = $("#ct").value.trim(), od = openDate($("#bopen").value);
+  if (biz.length !== 10) return no("사업자등록번호 10자리를 적어 주세요");
+  if (!bizOk(biz)) return no("사업자등록번호가 맞지 않아요. 사업자등록증을 보고 다시 적어 주세요");
+  if (!$("#bname").value.trim()) return no("사업자등록증에 적힌 상호를 적어 주세요");
+  if (!$("#bceo").value.trim()) return no("대표자 이름을 적어 주세요");
+  if (!od) return no("개업일을 숫자 8자리로 적어 주세요 (예: 20150302)");
+  if (!$("#bfile").files[0]) return no("사업자등록증 사진을 올려 주세요");
+  if (ct.replace(/[^0-9]/g, "").length < 9 || ct.length > 20) return no("연락받을 전화번호를 확인해 주세요");
+  return { file: $("#bfile").files[0], row: { biz_no: biz, contact: ct, biz_name: $("#bname").value.trim(), ceo_name: $("#bceo").value.trim(), open_date: od, nts_ok: $("#bnts").checked } };
+}
+const docUp = f => MP.upload(f, me.user.id, { bucket: "bizdocs", max: 1800 });
+const sweep = () => MP.sb.functions.invoke("check-claim", { body: { sweep: true }, region: "ap-northeast-2" }).then(() => {}, () => {});
+const docDel = p => p && MP.sb.storage.from("bizdocs").remove([p]).then(() => {}, () => {});   // 못 지운 것은 매일 도는 청소가 지운다
+async function check(id) {   // 서버가 국세청과 견준다. 안 되면 신청은 그대로 남아 운영자가 본다
+  try { const { data, error } = await MP.sb.functions.invoke("check-claim", { body: { id }, region: "ap-northeast-2" }); return error ? "not_ready" : data.code; } catch (e) { return "not_ready"; }
+}
+const WHY = { nts_no: "적은 번호·대표자·개업일이 국세청 정보와 달라요. 사업자등록증과 견줘 보고, 틀렸으면 신청을 취소한 뒤 다시 신청해 주세요.", biz_name_no: "적은 상호가 국세청 정보와 달라요. 틀렸으면 신청을 취소한 뒤 다시 신청해 주세요.",
+  closed: "국세청에 휴업이나 폐업으로 나와요. 운영자가 확인하고 있어요.", no_doc: "사업자등록증 사진이 없어요. 신청을 취소한 뒤 사진을 넣어 다시 신청해 주세요.", limit: "오늘은 자동 확인을 더 할 수 없어요. 운영자가 확인하고 있어요." };
+const checked = code => WHY[code] ? "신청했지만 확인할 것이 있어요. 아래 안내를 봐 주세요" : code === "auto" ? "확인됐어요! 이제 사진과 가격을 올릴 수 있어요" : "신청했어요. 운영자가 확인하면 내 가게에서 고칠 수 있어요";
+const CODE = { auto: ["", "국세청 확인: 모두 맞아요"], nts_no: ["bad", "국세청 확인: 번호·대표자·개업일이 맞지 않아요"], biz_name_no: ["bad", "국세청 확인: 번호·대표자·개업일은 맞고 상호가 달라요"],
+  closed: ["bad", "국세청 확인: 휴업이나 폐업한 사업자예요"], new_store: ["", "국세청 확인은 맞아요. 새 가게라서 주소와 이름을 확인해 주세요"], name_unchecked: ["", "번호·대표자·개업일은 맞아요. 상호는 사진과 견줘 주세요"],
+  store_name_no: ["", "국세청 확인은 맞아요. 상호와 가게 이름이 달라요"], same_name: ["", "국세청 확인은 맞아요. 이름이 같은 가게가 여러 곳이라 주소를 견줘 주세요"],
+  rival: ["bad", "국세청 확인은 맞지만 다른 사람도 이 가게를 신청했거나 이미 주인이 있어요"], no_store: ["bad", "가게 목록에서 이 가게를 찾지 못했어요"], no_consent: ["", "국세청 자동 확인에 동의하지 않았어요. 사진을 보고 확인해 주세요"],
+  no_doc: ["bad", "사업자등록증 사진이나 정보가 빠졌어요"], limit: ["bad", "하루 확인 횟수를 넘겼어요. 여러 번 바꿔 넣었을 수 있어요"], not_ready: ["", "국세청 자동 확인을 아직 못 했어요"] };
 let me = null, tab = "mine";
 
 const TABS = [
@@ -190,14 +229,14 @@ async function mine() {
   const g = gen;
   $("#main").innerHTML = `<h2 class="h">내 가게</h2><div id="ml" class="loading">불러오는 중…</div><div class="install" id="inst"></div>`;
   installHint();
-  const { data, error } = await MP.sb.from("store_claims").select("id,store_id,store_kind,store_name,status,created_at")
+  const { data, error } = await MP.sb.from("store_claims").select("id,store_id,store_kind,store_name,status,doc_path,check_code,created_at")
     .eq("user_id", me.user.id).order("created_at", { ascending: false });
   if (g !== gen) return;
   if (error) return ($("#ml").textContent = MP.say(error));
   $("#ml").className = "";
   $("#ml").innerHTML = (data.length ? data.map(c => `<section class="card" data-id="${c.id}">
       <div class="kind">${esc(KINDS[c.store_kind] || "")}</div><b>${esc(c.store_name)}</b> ${chip(c.status)}
-      ${c.status === "pending" ? `<div class="sub">모여펫에서 확인하고 있어요. 승인되면 여기서 바로 사진·가격을 올릴 수 있어요.</div>` : ""}
+      ${c.status === "pending" && WHY[c.check_code] ? `<div class="auto bad">${WHY[c.check_code]}</div>` : c.status === "pending" ? `<div class="sub">모여펫에서 확인하고 있어요. 승인되면 여기서 바로 사진·가격을 올릴 수 있어요.</div>` : ""}
       <div class="btns">${c.status === "approved" ? `<button class="btn main" data-a="edit">사진·가격 올리기</button><a class="btn" target="_blank" rel="noopener" href="${shopLink(c.store_kind, c.store_id)}">손님 화면</a>`
         : c.status === "pending" ? `<button class="btn" data-a="cancel">신청 취소</button>`
         : c.store_id.startsWith("new-") ? `<button class="btn" data-a="renew">다시 올리기</button>` : `<button class="btn" data-a="again">다시 신청</button>`}</div></section>`).join("")
@@ -214,15 +253,16 @@ async function mine() {
     if (b.dataset.a === "renew") {   // 반려된 새 가게는 지우고 새 가게 올리기로 다시 (대표 승인 목록에 다시 뜨게)
       const { error } = await MP.sb.from("store_claims").delete().eq("id", c.id);
       if (error) return toast(MP.say(error));
-      await MP.sb.from("new_stores").delete().eq("id", c.store_id.slice(4));
+      docDel(c.doc_path); await MP.sb.from("new_stores").delete().eq("id", c.store_id.slice(4));
       if (g === gen) go("new");
       return;
     }
     if (!confirm("신청을 취소할까요?")) return;
-    const { error } = await MP.sb.from("store_claims").delete().eq("id", c.id);
+    const { data: gone, error } = await MP.sb.from("store_claims").delete().eq("id", c.id).select("id");
     if (error) return toast(MP.say(error));
+    if (!gone.length) { toast("그 사이 신청 상태가 바뀌었어요"); if (g === gen) mine(); return; }
     if (c.store_id.startsWith("new-")) await MP.sb.from("new_stores").delete().eq("id", c.store_id.slice(4));
-    toast("신청을 취소했어요"); if (g === gen) mine();
+    docDel(c.doc_path); toast("신청을 취소했어요"); if (g === gen) mine();
   };
 }
 
@@ -233,29 +273,28 @@ function claimForm(s, status) {
     <section class="card"><div class="kind">${esc(KINDS[s.kind] || "")}</div><h2>${esc(s.name)}</h2><div class="sub">${esc(MP.addrText(s))}</div></section>
     ${status === "pending" ? `<section class="card">${chip("pending")} 모여펫에서 확인하고 있어요. 승인되면 <b>내 가게</b>에서 바로 사진·가격을 올릴 수 있어요.</section>` : `
     <section class="card"><h3>이 가게 사장님이세요?</h3>
-      <p class="sub">사업자등록번호로 확인한 뒤 승인해 드려요. 번호와 연락처는 모여펫 운영자만 봐요. <a href="../privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>
-      <label>사업자등록번호 (숫자 10자리)<input id="biz" inputmode="numeric" maxlength="12" placeholder="000-00-00000" autocomplete="off"></label>
-      <label>연락받을 전화번호<input id="ct" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000"></label>
+      <p class="sub">사업자등록증으로 확인한 뒤 승인해 드려요. 적은 내용은 본인과 모여펫 운영자만 봐요. <a href="../privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>${bizHtml()}
       <label>남길 말 (선택)<textarea id="mm" maxlength="300" placeholder="예: 2층으로 이사했어요 / 같이 하는 미용실도 있어요"></textarea></label>
       <div id="cmsg" class="auto bad" role="alert" hidden></div>
       <button class="btn main big" id="send">사장님 확인 신청</button></section>`}`;
   $("#bk").onclick = () => go("mine");
   if (status === "pending") return;
+  bizBind();
   $("#send").onclick = async () => {
-    const biz = $("#biz").value.replace(/[^0-9]/g, ""), ct = $("#ct").value.trim();
-    if (biz.length !== 10) return toast("사업자등록번호 10자리를 적어 주세요");
-    if (ct.replace(/[^0-9]/g, "").length < 9 || ct.length > 20) return toast("전화번호를 다시 확인해 주세요");
-    if (!bizOk(biz)) return toast("사업자등록번호가 맞지 않아요. 사업자등록증을 보고 다시 적어 주세요");
-    const row = { store_id: MP.sid(s), store_kind: s.kind, store_name: (s.name || "").slice(0, 80), biz_no: biz, contact: ct, memo: $("#mm").value.trim() || null };
-    const g = gen, btn = $("#send"); btn.disabled = true;
-    let { error } = await MP.sb.from("store_claims").insert(row);
+    const b = bizRead(); if (!b) return;
+    const g = gen, btn = $("#send"), end = m => { btn.disabled = false; btn.textContent = "사장님 확인 신청"; stay("#cmsg", m); };
+    btn.disabled = true; btn.textContent = "확인하는 중…";
+    let path; try { path = await docUp(b.file); } catch (e) { return end(MP.say(e)); }
+    const row = { store_id: MP.sid(s), store_kind: s.kind, store_name: (s.name || "").slice(0, 80), ...b.row, doc_path: path, memo: $("#mm") ? $("#mm").value.trim() || null : null };
+    const put = () => MP.sb.from("store_claims").insert(row).select("id").single();
+    let { data, error } = await put();
     if (error && error.code === "23505") {   // 반려됐던 신청은 지우고 다시 넣는다
       await MP.sb.from("store_claims").delete().eq("store_id", row.store_id).eq("user_id", me.user.id).neq("status", "approved");
-      ({ error } = await MP.sb.from("store_claims").insert(row));
+      ({ data, error } = await put());
     }
-    btn.disabled = false;
-    if (error) return stay("#cmsg", MP.say(error));
-    toast("신청했어요. 승인되면 내 가게에서 바로 고칠 수 있어요");
+    if (error) { if (error.code) docDel(path); return end(MP.say(error)); }   // 응답만 끊겼으면 저장됐을 수 있어 사진을 두고, 남으면 매일 청소가 지운다
+    const code = await check(data.id);
+    toast(checked(code));
     if (g === gen) go("mine");   // 기다리는 사이 다른 화면으로 옮겼으면 끌고 가지 않는다(알림은 보여 준다)
   };
 }
@@ -387,10 +426,10 @@ function newStore() {
       <label>주소<span class="inrow"><input id="na" maxlength="200" placeholder="도로명 주소 (예: 테헤란로 123)"><button class="btn" id="nfind" type="button">확인</button></span></label>
       <div id="nres" class="sub" style="margin:-4px 2px 10px"></div>
       <label>가게 전화 (선택)<input id="nt" type="tel" inputmode="tel" maxlength="20"></label>
-      <label>사업자등록번호 (숫자 10자리)<input id="nb" inputmode="numeric" maxlength="12" placeholder="000-00-00000" autocomplete="off"></label>
-      <label>연락받을 전화번호<input id="nc" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000"></label>
+${bizHtml()}
       <div id="nmsg" class="auto bad" role="alert" hidden></div>
       <button class="btn main big" id="nsend">올리기 신청</button></section>`;
+  bizBind();
   let pos = null; const g = gen;   // 주소 찾기·올리기를 기다리는 사이 다른 화면으로 옮겼는지 본다
   $("#nfind").onclick = async () => {
     const q = $("#na").value.trim(); if (q.length < 4) return toast("주소를 적어 주세요");
@@ -406,21 +445,22 @@ function newStore() {
   };
   $("#na").oninput = () => { pos = null; $("#nres").textContent = ""; };
   $("#nsend").onclick = async () => {
-    const name = $("#nn").value.trim(), biz = $("#nb").value.replace(/[^0-9]/g, ""), ct = $("#nc").value.trim(), tel = $("#nt").value.trim();
+    const name = $("#nn").value.trim(), tel = $("#nt").value.trim();
     if (!name) return toast("가게 이름을 적어 주세요");
     if (!pos) return toast("주소 옆 '확인'을 눌러 주소를 찾아 주세요");
     if (tel && !/^[0-9+() -]{1,20}$/.test(tel)) return toast("가게 전화번호는 숫자로 적어 주세요");
-    if (biz.length !== 10) return toast("사업자등록번호 10자리를 적어 주세요");
-    if (ct.replace(/[^0-9]/g, "").length < 9 || ct.length > 20) return toast("연락받을 전화번호를 확인해 주세요");
-    if (!bizOk(biz)) return toast("사업자등록번호가 맞지 않아요. 사업자등록증을 보고 다시 적어 주세요");
+    const b = bizRead(); if (!b) return;
     const kind = $("#nk").value;
-    const btn = $("#nsend"); btn.disabled = true;
+    const btn = $("#nsend"), end = m => { btn.disabled = false; btn.textContent = "올리기 신청"; stay("#nmsg", m); };
+    btn.disabled = true; btn.textContent = "확인하는 중…";
+    let path; try { path = await docUp(b.file); } catch (e) { return end(MP.say(e)); }
     const { data, error } = await MP.sb.from("new_stores").insert({ kind, name, addr: pos.addr, tel: tel || null, lat: pos.lat, lng: pos.lng }).select("id").single();
-    if (error) { btn.disabled = false; return toast(MP.say(error)); }
-    const { error: e2 } = await MP.sb.from("store_claims").insert({ store_id: "new-" + data.id, store_kind: kind, store_name: name.slice(0, 80), biz_no: biz, contact: ct, memo: "목록에 없는 새 가게" });
-    btn.disabled = false;
-    if (e2) { await MP.sb.from("new_stores").delete().eq("id", data.id); return stay("#nmsg", MP.say(e2)); }
-    toast("올렸어요. 모여펫에서 확인하면 손님 화면에 보여요");
+    if (error) { docDel(path); return end(MP.say(error)); }
+    const { data: cl, error: e2 } = await MP.sb.from("store_claims").insert({ store_id: "new-" + data.id, store_kind: kind, store_name: name.slice(0, 80), ...b.row, doc_path: path, memo: "목록에 없는 새 가게" }).select("id").single();
+    if (e2) { docDel(path); await MP.sb.from("new_stores").delete().eq("id", data.id); return end(MP.say(e2)); }
+    const code = await check(cl.id);
+    if (code === "auto") delete files[kind];
+    toast(checked(code));
     if (g === gen) go("mine");   // 기다리는 사이 다른 화면으로 옮겼으면 끌고 가지 않는다
   };
 }
@@ -435,7 +475,7 @@ async function todo() {
   const g = gen;
   $("#main").innerHTML = `<h2 class="h">승인 기다리는 것</h2><div id="tl" class="loading">불러오는 중…</div>`;
   const [c, n] = await Promise.all([
-    MP.sb.from("store_claims").select("id,store_id,store_kind,store_name,user_id,biz_no,contact,memo,created_at,profiles(nickname)").eq("status", "pending").order("created_at"),
+    MP.sb.from("store_claims").select("id,store_id,store_kind,store_name,user_id,biz_no,contact,memo,biz_name,ceo_name,open_date,doc_path,check_code,created_at,profiles(nickname)").eq("status", "pending").order("created_at"),
     MP.sb.from("new_stores").select("id,kind,name,addr,tel,created_at").eq("status", "pending").order("created_at")]);
   if (g !== gen) return;
   if (c.error || n.error) return ($("#tl").textContent = MP.say(c.error || n.error));
@@ -447,7 +487,9 @@ async function todo() {
   const idsOf = x => { const k = claims.indexOf(x), p = k < 0 ? null : shops[k]; return p ? [...new Set([x.store_id, ...MP.sids(p)])] : [x.store_id]; };
   const { data: ap, error: ae } = c.data.length ? await MP.sb.from("store_claims").select("store_id,store_name,user_id,biz_no,contact").eq("status", "approved")
     .or(`biz_no.in.(${[...new Set(c.data.map(x => x.biz_no))].join(",")}),store_id.in.(${[...new Set(c.data.flatMap(idsOf))].join(",")})`) : { data: [] };
+  const { data: rec } = await MP.sb.from("store_claims").select("id,store_id,store_kind,store_name,user_id,biz_no,contact,biz_name,ceo_name,open_date,doc_path,check_code,decided_at").eq("status", "approved").eq("check_code", "auto").order("decided_at", { ascending: false }).limit(30);
   if (g !== gen) return;
+  if ((rec || []).length) MP.sb.rpc("log_admin_access", { p_action: "view store_claims", p_target: rec.map(x => x.id).join(",") }).then(() => {}, () => {});
   const auto = (x, shop) => { const o = [];
     const ids = idsOf(x); if (ae) o.push(["bad", "겹치는지 확인하지 못했어요. 새로고침한 뒤 승인해 주세요"]);
     if (c.data.some(a => a !== x && a.user_id !== x.user_id && ids.includes(a.store_id))) o.push(["bad", "다른 사람도 같은 가게를 신청했어요"]);
@@ -456,26 +498,57 @@ async function todo() {
     if (!bizOk(x.biz_no)) o.push(["bad", "사업자번호 형식이 맞지 않아요"]);
     if (shop && shop.tel) o.push(telKey(shop.tel) === telKey(x.contact) ? ["", "공개된 가게 전화를 적었어요. 이 번호로 걸면 확인할 수 있어요"] : ["", "공개된 가게 전화: " + shop.tel]);
     return o.map(([k, t]) => `<div class="auto ${k}">${esc(t)}</div>`).join(""); };
+  sweep();   // 필요 없어진 사업자등록증 사진 지우기
+  const row = (k, v) => v ? `<div class="kv"><span>${k}</span><b>${esc(v)}</b></div>` : "";
+  const bizInfo = x => row("상호", x.biz_name) + row("사업자번호", bizFmt(x.biz_no)) + row("대표자", x.ceo_name) + row("개업일", x.open_date) + row("연락처", x.contact)
+    + (([k, t]) => `<div class="auto ${k}">${t}</div>`)(CODE[x.check_code] || CODE.not_ready);
+  const docBtn = x => (x.doc_path ? `<button class="btn" data-doc="${x.id}">사업자등록증 보기</button><button class="btn" data-drop="${x.id}">사진만 지우기</button>` : "") + (["", "not_ready", "limit"].includes(x.check_code || "") ? `<button class="btn" data-re="${x.id}">국세청 다시 확인</button>` : "");
   const nick = x => esc((x.profiles && x.profiles.nickname) || "");
   $("#tl").className = "";
   $("#tl").innerHTML = `<h3 class="h3">사장님 확인 신청 ${claims.length}건</h3>`
     + (claims.map((x, i) => `<section class="card" data-c="${x.id}">
         <div class="kind">${esc(KINDS[x.store_kind] || "")}</div><b>${esc(x.store_name)}</b>
         <div class="sub">${nick(x)} · ${esc(MP.ymd(x.created_at))} 신청</div>
-        <div class="kv"><span>사업자번호</span><b>${esc(bizFmt(x.biz_no))}</b></div><div class="kv"><span>연락처</span><b>${esc(x.contact)}</b></div>
+        ${bizInfo(x)}
         ${auto(x, shops[i])}
         ${x.memo ? `<div class="kv"><span>남긴 말</span><span>${esc(x.memo)}</span></div>` : ""}
-        <div class="btns"><button class="btn main" data-a="ok">승인</button><button class="btn" data-a="no">거절</button><a class="btn" target="_blank" rel="noopener" href="${shopLink(x.store_kind, x.store_id)}">가게 보기</a></div></section>`).join("")
+        <div class="btns"><button class="btn main" data-a="ok">승인</button><button class="btn" data-a="no">거절</button>${docBtn(x)}<a class="btn" target="_blank" rel="noopener" href="${shopLink(x.store_kind, x.store_id)}">가게 보기</a></div></section>`).join("")
       || `<p class="sub pad">없어요.</p>`)
     + `<h3 class="h3">목록에 없던 새 가게 ${fresh.length}건</h3>`
     + (fresh.map(s => `<section class="card" data-n="${s.id}">
         <div class="kind">${esc(KINDS[s.kind] || "")}</div><b>${esc(s.name)}</b><div class="sub">${esc(s.addr)}${s.tel ? " · " + esc(s.tel) : ""}</div>
         <div class="sub">${nick(s.claim || {})} · ${esc(MP.ymd(s.created_at))} 신청</div>
-        ${s.claim ? `<div class="kv"><span>사업자번호</span><b>${esc(bizFmt(s.claim.biz_no))}</b></div><div class="kv"><span>연락처</span><b>${esc(s.claim.contact)}</b></div>${auto(s.claim, null)}` : ""}
-        <div class="btns"><button class="btn main" data-a="ok">승인</button><button class="btn" data-a="no">거절</button><a class="btn" target="_blank" rel="noopener" href="https://map.kakao.com/?q=${encodeURIComponent(s.name + " " + s.addr)}">지도에서 확인</a></div></section>`).join("")
+        ${s.claim ? `${bizInfo(s.claim)}${auto(s.claim, null)}` : ""}
+        <div class="btns"><button class="btn main" data-a="ok">승인</button><button class="btn" data-a="no">거절</button>${s.claim ? docBtn(s.claim) : ""}<a class="btn" target="_blank" rel="noopener" href="https://map.kakao.com/?q=${encodeURIComponent(s.name + " " + s.addr)}">지도에서 확인</a></div></section>`).join("")
       || `<p class="sub pad">없어요.</p>`)
+    + ((rec || []).length ? `<h3 class="h3">자동으로 승인된 가게 (최근 ${rec.length}건)</h3>` + rec.map(x => `<section class="card" data-r="${x.id}">
+        <div class="kind">${esc(KINDS[x.store_kind] || "")}</div><b>${esc(x.store_name)}</b><div class="sub">${esc(MP.ymd(x.decided_at))} 자동 승인</div>${bizInfo(x)}
+        <div class="btns">${docBtn(x)}<a class="btn" target="_blank" rel="noopener" href="${shopLink(x.store_kind, x.store_id)}">가게 보기</a><button class="btn" data-undo="${x.id}">승인 거두기</button></div></section>`).join("") : "")
     + `<p class="sub pad">사업자번호는 국세청 홈택스의 '사업자 상태 조회'에서 확인할 수 있어요.</p>`;
   $("#tl").onclick = async e => {
+    const d = e.target.closest("[data-doc]"), re = e.target.closest("[data-re]");
+    if (d) {
+      const x = [...c.data, ...(rec || [])].find(x => String(x.id) === d.dataset.doc);
+      MP.sb.rpc("log_admin_access", { p_action: "view bizdoc", p_target: String(x.id) }).then(() => {}, () => {});
+      const { data: u, error } = await MP.sb.storage.from("bizdocs").createSignedUrl(x.doc_path, 60);
+      return error ? toast("사진을 불러오지 못했어요") : MP.viewer([u.signedUrl]);
+    }
+    const dr = e.target.closest("[data-drop]"), un = e.target.closest("[data-undo]");
+    if (dr) {
+      if (!confirm("사업자등록증 사진만 지울까요? 주민등록번호가 보일 때 쓰세요. 되돌릴 수 없어요.")) return;
+      dr.disabled = true; const { error } = await MP.sb.functions.invoke("check-claim", { body: { drop: true, id: +dr.dataset.drop }, region: "ap-northeast-2" });
+      if (error) { dr.disabled = false; return toast("지우지 못했어요. 잠시 뒤에 다시 눌러 주세요"); }
+      toast("사진을 지웠어요"); if (g === gen) todo(); return;
+    }
+    if (un) {
+      const x = rec.find(x => String(x.id) === un.dataset.undo);
+      if (!confirm("승인을 거둘까요? 이 사람은 더 이상 가게 정보를 고칠 수 없고, 올린 정보는 손님에게 숨겨져요.")) return;
+      un.disabled = true; const { error } = await MP.sb.from("store_claims").update({ status: "rejected" }).eq("id", x.id);
+      if (error) { un.disabled = false; return toast(MP.say(error)); }
+      const { error: he } = await MP.sb.from("store_info").update({ hidden: true }).eq("store_id", x.store_id);
+      toast(he ? "승인은 거뒀지만 가게 정보를 숨기지 못했어요. 가게 찾기에서 숨겨 주세요" : "승인을 거두고 가게 정보를 숨겼어요"); if (g === gen) todo(); return;
+    }
+    if (re) { re.disabled = true; re.textContent = "확인하는 중…"; const code = await check(+re.dataset.re); toast(code === "auto" ? "모두 맞아서 승인했어요" : (CODE[code] || CODE.not_ready)[1]); if (g === gen) todo(); badge(); return; }
     const b = e.target.closest("button[data-a]"); if (!b) return;
     const card = b.closest("[data-c],[data-n]"), status = b.dataset.a === "ok" ? "approved" : "rejected";
     if (status === "rejected" && !confirm("거절할까요? 사장님은 정보를 고쳐 다시 신청할 수 있어요.")) return;

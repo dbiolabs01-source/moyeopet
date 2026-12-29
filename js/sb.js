@@ -205,7 +205,7 @@
       };
       q("mp-out").onclick = async () => { await logout(); s.close(); };
       q("mp-del").onclick = async () => {
-        if (!confirm("탈퇴하면 계정·별명, 내가 쓴 후기와 후기 사진, 사장님 신청이 지워지고 되돌릴 수 없어요.\n내가 올린 가게 정보·가게 사진과 승인된 새 가게는 가게 정보라서 남아요.\n정말 탈퇴할까요?")) return;
+        if (!confirm("탈퇴하면 계정·별명, 내가 쓴 후기와 후기 사진, 사장님 신청과 사업자등록증 사진이 지워지고 되돌릴 수 없어요.\n내가 올린 가게 정보·가게 사진과 승인된 새 가게는 가게 정보라서 남아요.\n정말 탈퇴할까요?")) return;
         q("mp-del").disabled = true; msg("지우는 중…", true);
         try {
           const dir = "reviews/" + u.user.id;   // 후기 사진 먼저 지운다 (계정을 지우면 내 사진을 지울 권한도 없어진다). 못 지우면 탈퇴도 멈춘다
@@ -219,6 +219,7 @@
           }
           const { error } = await sb.rpc("delete_me");
           if (error) throw error;
+          await sb.functions.invoke("check-claim", { body: { sweep: true }, region: "ap-northeast-2" }).catch(() => {});   // 사업자등록증 사진 지우기 (못 지우면 매일 도는 청소가 지운다)
           await sb.auth.signOut({ scope: "local" }); cache = null;
           s.close(); alert("탈퇴했어요. 그동안 고마웠어요.");
         } catch (e) { msg(say(e)); q("mp-del").disabled = false; }
@@ -237,11 +238,11 @@
     if (!blob) throw new Error("사진을 줄이지 못했어요. 다른 사진으로 올려 주세요");
     return blob;
   }
-  async function upload(file, folder) {
+  async function upload(file, folder, { bucket = "photos", max } = {}) {
     if (!sb) throw new Error("지금은 서버에 연결할 수 없어요");
-    const blob = await shrink(file);
+    const blob = await shrink(file, max);
     const path = `${folder}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-    const { error } = await sb.storage.from("photos").upload(path, blob, { contentType: "image/jpeg", upsert: false });
+    const { error } = await sb.storage.from(bucket).upload(path, blob, { contentType: "image/jpeg", upsert: false });
     if (error) throw error;
     return path;
   }

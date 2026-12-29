@@ -16,7 +16,7 @@
   header h1 svg { display:block; height:30px; width:auto; }
   header h1 { white-space:nowrap; font-size:18px; margin:0; letter-spacing:-.3px; color:var(--deep); }
   #q { flex:1; min-width:0; max-width:420px; padding:9px 12px; border:1px solid var(--line); border-radius:10px; font-size:16px; }
-  #near { padding:9px 14px; border:0; border-radius:10px; background:var(--ink); color:#fff; font-size:14px; cursor:pointer; white-space:nowrap; }
+  #near { position:absolute; right:12px; bottom:28px; z-index:4; padding:11px 15px; border:0; border-radius:999px; background:#fff; color:var(--deep); box-shadow:0 2px 10px rgba(0,0,0,.25); font:inherit; font-size:14px; font-weight:800; cursor:pointer; white-space:nowrap; }
   #side { display:flex; flex-direction:column; min-height:0; border-right:1px solid var(--line); background:#fff; }
   #chips { display:flex; flex-wrap:wrap; gap:6px; padding:12px 14px; border-bottom:1px solid var(--line); }
   .chip { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border:1px solid var(--line); border-radius:999px; font-size:13px; background:#fff; cursor:pointer; user-select:none; }
@@ -26,21 +26,44 @@
   #list { overflow:auto; flex:1; }
   .item { padding:12px 14px; border-bottom:1px solid var(--line); cursor:pointer; }
   .item:hover { background:var(--bg); }
-  .item b, .pop b { font-size:15px; }
+  .item b, .pop b { font-size:17px; letter-spacing:-.4px; }
   .tag { font-size:11px; padding:2px 7px; border-radius:6px; background:#E8F2EC; color:var(--deep); font-weight:600; margin-left:6px; vertical-align:2px; white-space:nowrap; }
   .meta { font-size:13px; color:var(--sub); margin-top:3px; }
   .acts { margin-top:7px; display:flex; flex-wrap:wrap; gap:6px 10px; font-size:13px; }
   .acts a { color:var(--deep); text-decoration:none; font-weight:600; }
-  #map { min-height:0; }
-  .dot { width:15px; height:15px; border-radius:50%; border:2px solid #fff; box-shadow:0 1px 3px rgba(0,0,0,.35); cursor:pointer; }
-  .me { width:18px; height:18px; border-radius:50%; background:#111; border:3px solid #fff; box-shadow:0 0 0 2px #111; }
+  #mapbox { position:relative; z-index:0; min-height:0; } #map { width:100%; height:100%; }
+  /* 바탕 지도는 흐리게 하고 우리 가게 이름표를 앞세운다 */
+  #map img[src*="/tile/"], #map img[src*="map2d"], #map img[src*="map_2d"] { filter:grayscale(.7) opacity(.4); }
+  .pin { display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 11px 0 4px; border-radius:999px; background:#fff; border:1.5px solid var(--brand); box-shadow:0 2px 8px rgba(0,0,0,.22); font-size:14px; font-weight:800; letter-spacing:-.4px; color:var(--ink); white-space:nowrap; cursor:pointer; }
+  .pin i { flex:none; width:24px; height:24px; border-radius:50%; background-color:var(--brand); background-size:70%; background-position:center; background-repeat:no-repeat; }
+  .pin.own { background:var(--brand); color:#fff; border-color:#D0EE5A; } .pin.small { width:28px; height:28px; padding:0; justify-content:center; border-color:#fff; background:var(--brand); }
+  .pin.small i { width:22px; height:22px; }
+  .me { width:20px; height:20px; border-radius:50%; background:#1a73e8; border:3px solid #fff; box-shadow:0 0 0 8px rgba(26,115,232,.2),0 1px 4px rgba(0,0,0,.4); }
+  #loc { display:flex; align-items:center; gap:5px; min-width:0; border:0; background:none; padding:8px 4px; font:inherit; font-size:18px; font-weight:800; letter-spacing:-.4px; color:var(--ink); cursor:pointer; }
+  #loc span, #hloc span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #hloc { display:flex; align-items:center; justify-content:center; gap:5px; max-width:100%; margin:0 auto 14px; border:0; background:none; padding:6px 8px; font:inherit; font-size:17px; font-weight:800; color:#fff; cursor:pointer; }
+  #view { display:none; align-items:center; padding:10px 14px; border:0; border-radius:999px; background:var(--brand); color:#fff; font:inherit; font-size:14px; font-weight:700; cursor:pointer; white-space:nowrap; }
+  .own-badge { display:inline-block; margin-left:6px; padding:2px 7px; border-radius:6px; background:#D0EE5A; color:var(--deep); font-size:11px; font-weight:800; vertical-align:2px; white-space:nowrap; }
+  .km { color:var(--deep); font-weight:800; }
+  #locsheet { position:fixed; inset:0; z-index:70; display:none; align-items:flex-end; justify-content:center; background:rgba(0,0,0,.45); } #locsheet.on { display:flex; }
+  .lsbox { width:100%; max-width:520px; max-height:80vh; overflow:auto; background:#fff; border-radius:22px 22px 0 0; padding:20px 18px calc(24px + env(safe-area-inset-bottom)); }
+  .lsbox h3 { margin:0 0 14px; font-size:19px; } .lsbox input { width:100%; padding:13px 14px; border:2px solid #CFE0D7; border-radius:14px; font:inherit; font-size:16px; outline:none; } .lsbox input:focus { border-color:var(--brand); }
+  .lsgps { width:100%; margin-bottom:12px; padding:14px; border:0; border-radius:14px; background:var(--brand); color:#fff; font:inherit; font-size:16px; font-weight:700; cursor:pointer; }
+  .lsr { display:block; width:100%; padding:13px 4px; border:0; border-bottom:1px solid var(--line); background:none; text-align:left; font:inherit; font-size:15px; font-weight:700; color:var(--ink); cursor:pointer; } .lsr small { display:block; margin-top:2px; font-weight:400; color:var(--sub); }
   .pop { position:relative; width:290px; background:#fff; border-radius:12px; padding:12px 14px; box-shadow:0 6px 24px rgba(0,0,0,.22); font-size:13px; margin-bottom:14px; white-space:normal; }
   .pop .x { position:absolute; top:6px; right:10px; cursor:pointer; color:var(--sub); font-size:18px; }
   .live { margin-top:6px; font-size:13px; }
   @media (max-width:760px) {
-    #app { grid-template-columns:minmax(0,1fr); grid-template-rows:auto 34% 1fr; }
-    #map { grid-row:2; } #side { grid-row:3; border-right:0; border-top:1px solid var(--line); }
-    header h1 { width:27px; overflow:hidden; }
+    /* 휴대폰: 목록이 먼저, 지도는 '지도로 보기'를 누르면 */
+    #app { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); }
+    #mapbox { grid-area:2/1; } #side { grid-area:2/1; z-index:3; border-right:0; }
+    header { flex-wrap:wrap; gap:8px; padding:calc(8px + env(safe-area-inset-top)) 12px 10px; }
+    header h1 { display:none; }
+    #loc { flex:1; } #q { flex:1 0 100%; max-width:none; order:5; }
+    #chips { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; } .chip { flex:none; }
+    .mapmode #app { grid-template-rows:auto minmax(0,1fr) 36%; } .mapmode #side { grid-area:3/1; border-top:1px solid var(--line); }
+    .mapmode #chips { display:none; }
+    #view { display:inline-flex; }
   }
 
   /* ---- 첫 화면: 로고와 메뉴 격자 */
@@ -61,12 +84,12 @@
   .tile small { display:block; font-size:12px; color:var(--sub); margin-top:1px; min-height:15px; }
   .tile .soon { position:absolute; top:7px; right:7px; font-style:normal; font-size:10px; background:#D0EE5A; color:var(--deep); border-radius:999px; padding:2px 7px; font-weight:700; }
   .hfoot { margin-top:22px; font-size:12px; color:#5F6E67; text-align:center; line-height:1.6; }
-  #toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); background:#13201A; color:#fff; padding:11px 18px; border-radius:999px; font-size:14px; z-index:60; opacity:0; pointer-events:none; transition:opacity .2s; max-width:92vw; width:max-content; text-align:center; line-height:1.45; }
+  #toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); background:#13201A; color:#fff; padding:11px 18px; border-radius:999px; font-size:14px; z-index:80; opacity:0; pointer-events:none; transition:opacity .2s; max-width:92vw; width:max-content; text-align:center; line-height:1.45; }
   #toast.on { opacity:1; }
   #brand { cursor:pointer; }
   /* ---- 목록 카드 */
   .item { display:flex; gap:12px; align-items:center; }
-  .th { flex:none; width:58px; height:58px; border-radius:16px; background:var(--brand) center/60% no-repeat; }
+  .th { flex:none; width:68px; height:68px; border-radius:16px; background:var(--brand) center/60% no-repeat; } .th.ph { background-size:cover; }
   .item .body { min-width:0; flex:1; }
   .item .go { flex:none; color:#c3c8d1; font-size:20px; }
   .pop .more { display:block; width:100%; margin-top:10px; padding:10px; border:0; border-radius:10px; background:var(--deep); color:#fff; font-size:14px; font-weight:700; cursor:pointer; }
@@ -144,7 +167,7 @@
 </head>
 <body>
 <div id="home"><div class="hwrap">
-  <div class="hello"><span id="mascot"></span><p>우리 아이에게 필요한 곳, 여기 다 모였어요</p>
+  <div class="hello"><button id="hloc" type="button"></button><span id="mascot"></span><p>우리 아이에게 필요한 곳, 여기 다 모였어요</p>
   <input id="hq" type="search" placeholder="동네·가게 이름 (예: 역삼 미용)"></div>
   <div class="grid" id="grid"></div>
   <div class="hfoot" id="hfoot"></div>
@@ -157,16 +180,19 @@
   <header>
     <button id="back">← 홈</button>
     <h1 id="brand"></h1>
+    <button id="loc" type="button"></button>
     <input id="q" type="search" placeholder="이름·주소로 찾기 (예: 역삼 미용)">
-    <button id="near">내 주변</button>
+    <button id="view" type="button">지도로 보기</button>
   </header>
   <div id="side">
     <div id="chips"></div>
     <div id="status">불러오는 중…</div>
     <div id="list"></div>
   </div>
-  <div id="map"></div>
+  <div id="mapbox"><div id="map"></div><button id="near" type="button">내 위치</button></div>
 </div>
+<div id="locsheet"><div class="lsbox"><h3>어디 근처에서 찾을까요?</h3><button class="lsgps" type="button">지금 내 위치로 찾기</button>
+  <input id="lsq" type="search" placeholder="동네·역·주소 (예: 역삼동, 수원역)"><div id="lsr"></div></div></div>
 <script src="config.js"></script>
 <script src="js/look.js?v=2"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js" integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5" crossorigin="anonymous"></script>
@@ -209,12 +235,77 @@ const TILES = [
 ];
 const KT = {}; TILES.forEach(t => Array.isArray(t.k) && t.k.forEach(k => KT[k] = t));
 document.head.appendChild(Object.assign(document.createElement("style"), {textContent: Object.entries(KT).map(([k,t]) =>
-  `.th-${k}{background-image:url("data:image/svg+xml,${encodeURIComponent(t.svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '))}")}`).join("")}));
+  `.th-${k},.pin .th-${k}{background-image:url("data:image/svg+xml,${encodeURIComponent(t.svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '))}")}`).join("")}));
 const toast = m => { const t = $("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), Math.max(1800, m.length * 90)); };   // 긴 안내는 끝까지 읽을 만큼
+const phone = matchMedia("(max-width:760px)");
+const listFirst = () => phone.matches && !document.body.classList.contains("mapmode");
+function setView(m) {
+  document.body.classList.toggle("mapmode", m); $("view").textContent = m ? "목록으로 보기" : "지도로 보기";
+  if (map) { const c = map.getCenter(); map.relayout(); map.setCenter(c); if (m && !$("q").value.trim()) fitMe(); draw(); }
+}
+$("view").onclick = () => setView(!document.body.classList.contains("mapmode"));
+
+// ---- 내 위치: 화면 맨 위에 동네를 보여 주고, 거기서 가까운 가게부터 보여 준다. 위치는 서버로 보내지도 저장하지도 않는다
+const PIN = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" style="flex:none"><path fill-rule="evenodd" d="M12 2a8 8 0 0 1 8 8c0 5.500-8 12-8 12S4 15.500 4 10a8 8 0 0 1 8-8zm0 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>';
+function locText() {   // 동네 이름은 가장 가까운 가게의 주소에서 읽는다(좌표를 다른 곳에 묻지 않게)
+  if (!me) return "내 동네 정하기";
+  if (me.name) return me.name;
+  let b = null, bd = 3000; for (const p of all) { if (!p.lat) continue; const d = dist(me.lat, me.lng, p.lat, p.lng); if (d < bd && /[동읍면리가]$/.test(MP.near(p))) { bd = d; b = p; } }
+  return b ? MP.near(b) + " 근처" : "내 위치";
+}
+function showLoc() { const h = PIN + `<span>${esc(locText())}</span><small>▾</small>`; $("loc").innerHTML = h; $("hloc").innerHTML = h; }
+function setMe(lat, lng, name) {
+  me = { lat, lng, name }; showLoc(); if (!map) return;
+  const ll = new kakao.maps.LatLng(lat, lng); if (meMark) meMark.setMap(null);
+  const el = document.createElement("div"); el.className = "me"; el.title = name || "내 위치";
+  meMark = new kakao.maps.CustomOverlay({position: ll, content: el, zIndex: 5}); meMark.setMap(map);
+  if (!$("q").value.trim()) fitMe();   // 이름으로 찾는 중이면 지도를 옮기지 않는다
+  draw();
+}
+// 내 위치를 가운데 두고, 가까운 가게 다섯 곳이 한 화면에 들어오게 넓이를 맞춘다
+function fitMe() {
+  const o = me || APP.start;
+  const el = $("map"), r = Math.max(80, Math.min(el.clientWidth / 2 - 70, el.clientHeight / 2 - 24));
+  const near5 = all.filter(p => on.has(p.kind) && p.lat).map(p => [Math.max(Math.abs(p.lat - o.lat) * 111000, Math.abs(p.lng - o.lng) * 88000), p]).sort((a,b) => a[0] - b[0]).slice(0, 5);
+  const far = near5.length ? near5[near5.length - 1][0] : 500;
+  let lv = 3; while (lv < 11 && r * 0.25 * 2 ** (lv - 1) < far) lv++;
+  map.setLevel(lv); map.setCenter(new kakao.maps.LatLng(o.lat, o.lng));
+}
+let asked = false, locSeq = 0;   // 기다리는 사이 동네를 직접 골랐으면 늦게 온 위치는 버린다
+function locate(tell) {
+  asked = true; const n = ++locSeq;
+  if (!navigator.geolocation) { if (tell) openLoc(); return; }
+  navigator.geolocation.getCurrentPosition(p => { if (n !== locSeq) return; if (tell) closeLoc(); setMe(p.coords.latitude, p.coords.longitude); },
+    () => { if (n !== locSeq) return; toast("위치를 알 수 없어요. 동네를 적어 주시면 그 근처로 찾아 드려요"); if (tell) openLoc(); }, { timeout: 8000, maximumAge: 60000 });
+}
+function openLoc() { if ($("locsheet").classList.contains("on")) return; $("locsheet").classList.add("on"); $("lsr").innerHTML = ""; $("lsq").value = ""; }
+function closeLoc() { $("locsheet").classList.remove("on"); }
+$("loc").onclick = $("hloc").onclick = openLoc;
+$("locsheet").onclick = e => { if (e.target === $("locsheet")) closeLoc(); };
+document.querySelector(".lsgps").onclick = () => locate(true);
+let lt; $("lsq").oninput = () => { clearTimeout(lt); lt = setTimeout(() => {
+  const w = $("lsq").value.trim(); if (w.length < 2 || !places) return ($("lsr").innerHTML = "");
+  places.keywordSearch(w, (d, st) => {
+    if ($("lsq").value.trim() !== w) return;
+    const ok = st === kakao.maps.services.Status.OK ? d : [];
+    $("lsr").innerHTML = ok.map((x, i) => `<button class="lsr" data-i="${i}">${esc(x.place_name)}<small>${esc(x.address_name)}</small></button>`).join("") || `<p class="note">찾지 못했어요. 동네 이름이나 가까운 역으로 적어 주세요.</p>`;
+    $("lsr").onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; const x = ok[+b.dataset.i]; closeLoc(); locSeq++; asked = true; setMe(+x.y, +x.x, x.place_name); };
+  }, { size: 8 });
+}, 300); };
+showLoc();
+// 전에 위치를 허락한 적이 있으면 첫 화면에서 바로 동네를 띄운다. 없으면 가게를 찾으러 들어갈 때 한 번만 묻는다
+if (navigator.permissions) navigator.permissions.query({ name: "geolocation" }).then(p => { if (p.state === "granted" && !asked) locate(false); }, () => {});
+
+// 사장님이 직접 정보를 올린 가게: 목록에 사진이 나오고 지도에서 이름표가 먼저 보인다
+const OWN = new Map();
+if (MP.sb) MP.sb.from("store_info").select("store_id,photos").limit(2000).then(({ data }) => { (data || []).forEach(x => OWN.set(x.store_id, x.photos || [])); if (OWN.size && map) draw(); }, () => {});
+const ownOf = p => { for (const i of MP.sids(p)) if (OWN.has(i)) return OWN.get(i); return null; };
+
 async function enter(kinds) {
   if (kinds) on = new Set(kinds);
-  $("home").classList.add("hide"); chips();
-  if (map) { map.relayout(); await Promise.all([...on].map(load)); draw(); }
+  $("home").classList.add("hide"); chips(); $("list").scrollTop = 0; if (popup) popup.setMap(null);
+  if (!me && !asked) locate(false);
+  if (map) { map.relayout(); await Promise.all([...on].map(load)); if (!$("q").value.trim()) fitMe(); draw(); }
 }
 function home() {
   $("mascot").outerHTML = LOOK.logo("logo");
@@ -225,7 +316,7 @@ function home() {
     b.innerHTML = `<span class="pic">${t.svg}${t.k ? "" : `<i class="soon">준비 중</i>`}</span><b>${t.n}</b><small data-k="${Array.isArray(t.k) ? t.k.join(",") : ""}">${cnt ? cnt.toLocaleString() + "곳" : ""}</small>`;
     b.onclick = () => {
       if (!t.k) return toast(t.n + "은(는) 곧 열려요. 조금만 기다려 주세요!");
-      if (t.k === "near") { enter(["hospital","grooming","boarding","shop"]); $("near").click(); return; }
+      if (t.k === "near") { asked = true; enter(["hospital","grooming","boarding","shop"]); locate(true); return; }
       enter(t.k);
     };
     g.appendChild(b);
@@ -274,7 +365,7 @@ async function findOne(k, id) {
 }
 function chips() {
   const el = $("chips"); el.innerHTML = "";
-  for (const [k,v] of Object.entries(KINDS)) {
+  for (const [k,v] of Object.entries(KINDS).sort((a,b) => on.has(b[0]) - on.has(a[0]))) {
     const b = document.createElement("span");
     b.className = "chip" + (on.has(k) ? "" : " off");
     b.innerHTML = `<i style="background:${v.c}"></i>${v.n} <small style="color:#98a2b3">${(COUNTS[k]||0).toLocaleString()}</small>`;
@@ -502,7 +593,7 @@ function openStore(p, push = true) {
   $("sshare").onclick = () => { const d = {title: p.name + " — " + APP.name, text: p.name + " (" + p.label + ")", url: location.href};
     navigator.share ? navigator.share(d).catch(() => {}) : navigator.clipboard.writeText(d.url).then(() => toast("주소를 복사했어요. 카카오톡에 붙여 넣어 보내세요")); };
   $("smapgo").onclick = () => { closeStore(); $("home").classList.add("hide"); on.add(p.kind); chips();
-    map.relayout(); map.setLevel(3); map.setCenter(new kakao.maps.LatLng(p.lat, p.lng)); openPop(p); };
+    setView(true); map.relayout(); map.setLevel(3); map.setCenter(new kakao.maps.LatLng(p.lat, p.lng)); openPop(p); };
   reviewForm(p); loadReviews(p); loadOwner(p);
   if (window.kakao && kakao.maps.StaticMap) { const ll = new kakao.maps.LatLng(p.lat, p.lng);
     new kakao.maps.StaticMap($("smap"), {center: ll, level: 3, marker: {position: ll}}); }
@@ -520,38 +611,54 @@ function inView(b, p) {
   const sw = b.getSouthWest(), ne = b.getNorthEast();
   return p.lat >= sw.getLat() && p.lat <= ne.getLat() && p.lng >= sw.getLng() && p.lng <= ne.getLng();
 }
+const thumb = p => { const o = ownOf(p); return o && o.length ? `<div class="th ph" style="background-image:url('${esc(MP.photoUrl(o[0]))}')"></div>` : `<div class="th th-${p.kind}"></div>`; };
+function drawPins() {
+  overlays.forEach(o => o.setMap(null)); overlays = [];
+  // 이름표: 사장님이 정보를 올린 가게 먼저, 그다음 가까운 순서. 겹치면 작은 그림만
+  const pj = map.getProjection(), used = [];
+  if (me) { const m = pj.containerPointFromCoords(new kakao.maps.LatLng(me.lat, me.lng)); used.push([m.x - 14, m.y - 14, m.x + 14, m.y + 14]); }
+  for (const p of listFirst() ? [] : [...shown].sort((x,y) => !!ownOf(y) - !!ownOf(x) || x.d - y.d)) {
+    const ll = new kakao.maps.LatLng(p.lat, p.lng), pt = pj.containerPointFromCoords(ll), own = !!ownOf(p);
+    const nm = p.name.length > 13 ? p.name.slice(0, 12) + "…" : p.name, w = nm.length * 13.5 + 46;
+    let fit = null;   // 제자리 → 바로 위 → 바로 아래 순서로 빈 자리를 찾는다
+    for (const [ya, dy] of [[.5, 0], [1.4, -29], [-.4, 29]]) { const y = pt.y + dy, box = [pt.x - w/2, y - 17, pt.x + w/2, y + 17];
+      if (!used.some(u => box[0] < u[2] && box[2] > u[0] && box[1] < u[3] && box[3] > u[1])) { fit = { ya }; used.push(box); break; } }
+    const el = document.createElement("div"); el.className = "pin" + (own ? " own" : "") + (fit ? "" : " small"); el.title = p.name;
+    el.innerHTML = `<i class="th-${p.kind}"></i>${fit ? esc(nm) : ""}`;
+    el.onclick = () => openPop(p);
+    const o = new kakao.maps.CustomOverlay({position: ll, content: el, yAnchor: fit ? fit.ya : .5, zIndex: own ? 4 : fit ? 3 : 1, clickable: true});
+    o.setMap(map); overlays.push(o);
+  }
+}
 function draw() {
-  const b = map.getBounds(), cc = map.getCenter(), c = me || {lat: cc.getLat(), lng: cc.getLng()};
-  const words = $("q").value.trim().split(/\s+/).filter(Boolean);
+  const b = map.getBounds(), cc = map.getCenter(), c = me || (listFirst() ? APP.start : {lat: cc.getLat(), lng: cc.getLng()});
+  const words = $("q").value.trim().split(/\s+/).filter(Boolean), near = listFirst();   // 휴대폰 목록은 화면 안이 아니라 가까운 순서로
   let hit = all.filter(p => on.has(p.kind) && p.lat &&
-    (words.length ? words.every(w => p.name.includes(w) || p.addr.includes(w) || p.label.includes(w)) : inView(b, p)));
+    (words.length ? words.every(w => p.name.includes(w) || p.addr.includes(w) || p.label.includes(w)) : near || inView(b, p)));
   // 병원이 미용·호텔도 같이 하는 경우처럼 한 가게가 여러 종류에 걸리면 한 번만 보여 준다
   const seen = new Set();
   hit = hit.filter(p => { if (!p.gid) return true; if (seen.has(p.gid)) return false; seen.add(p.gid); return true; });
   hit.forEach(p => p.d = dist(c.lat, c.lng, p.lat, p.lng));
   hit.sort((x,y) => x.d - y.d);
-  const total = hit.length; shown = hit.slice(0, MAX);
-  overlays.forEach(o => o.setMap(null)); overlays = []; byId.clear();
-  for (const p of shown) {
-    const el = document.createElement("div"); el.className = "dot"; el.style.background = KINDS[p.kind].c; el.title = p.name;
-    el.onclick = () => openPop(p);
-    const o = new kakao.maps.CustomOverlay({position: new kakao.maps.LatLng(p.lat, p.lng), content: el, zIndex: 1, clickable: true});
-    o.setMap(map); overlays.push(o); byId.set(p.id, p);
-  }
-  $("status").textContent =
-    (words.length ? `검색 결과 ${total.toLocaleString()}곳` : `이 화면 안 ${total.toLocaleString()}곳`) +
-    (total > MAX ? ` · 가까운 ${MAX}곳만 표시 (지도를 확대하면 더 보입니다)` : "") + (me ? " · 내 위치 기준 거리순" : " · 지도 중심 기준 거리순");
+  const total = hit.length; shown = hit.slice(0, near ? 100 : MAX); showLoc();
+  byId.clear();
+  for (const p of shown) byId.set(p.id, p);
+  drawPins();
+  const from = me ? (me.name || "내 위치") : near ? "강남역" : "지도 가운데";
+  $("status").textContent = words.length ? `검색 결과 ${total.toLocaleString()}곳 · ${from}에서 가까운 순서`
+    : near ? `${from}에서 가까운 순서${me ? "" : " · 위에서 내 동네를 정해 주세요"}`
+    : `이 화면 안 ${total.toLocaleString()}곳${total > MAX ? ` 중 가까운 ${MAX}곳` : ""} · ${from}에서 가까운 순서`;
   $("list").innerHTML = shown.map(p =>
-    `<div class="item" data-id="${p.id}"><div class="th th-${p.kind}"></div><div class="body"><b>${esc(p.name)}</b>${tags(p)}
-     <div class="meta">${MP.masked(p) ? `${esc(MP.near(p))} · ${fmt(p.d)}` : `${fmt(p.d)} · ${esc(p.addr)}`}<span class="rvs" data-ids="${esc(MP.sids(p).join(","))}"></span></div>${p.hours ? `<div class="meta">운영 ${esc(p.hours)}</div>` : ""}</div><span class="go">›</span></div>`).join("") ||
+    `<div class="item" data-id="${p.id}">${thumb(p)}<div class="body"><b>${esc(p.name)}</b>${tags(p)}${ownOf(p) ? `<span class="own-badge">상세 정보 있음</span>` : ""}
+     <div class="meta"><span class="km">${fmt(p.d)}</span> · ${esc(MP.masked(p) ? MP.near(p) : p.addr)}<span class="rvs" data-ids="${esc(MP.sids(p).join(","))}"></span></div>${p.hours ? `<div class="meta">운영 ${esc(p.hours)}</div>` : ""}</div><span class="go">›</span></div>`).join("") ||
     `<div class="item" style="cursor:default"><div class="meta">조건에 맞는 곳이 없습니다. 지도를 옮기거나 종류를 더 켜 보세요.</div></div>`;
   loadStats();
 }
 function start() {
   map = new kakao.maps.Map($("map"), {center: new kakao.maps.LatLng(APP.start.lat, APP.start.lng), level: 5});
-  map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
+  if (!phone.matches) map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);   // 휴대폰은 손가락으로 넓히고 좁힌다
   places = new kakao.maps.services.Places();
-  kakao.maps.event.addListener(map, "idle", () => { if (!$("q").value.trim()) draw(); });
+  kakao.maps.event.addListener(map, "idle", () => { $("q").value.trim() ? drawPins() : draw(); });
   $("list").onclick = e => {
     const it = e.target.closest(".item"), p = it && byId.get(it.dataset.id); if (p) openStore(p);
   };
@@ -563,17 +670,8 @@ function start() {
       map.setBounds(bb); draw();
     }
   }, 250); };
-  $("near").onclick = () => {
-    if (!navigator.geolocation) return alert("이 기기에서는 위치를 쓸 수 없습니다.");
-    navigator.geolocation.getCurrentPosition(pos => {
-      me = {lat: pos.coords.latitude, lng: pos.coords.longitude};
-      const ll = new kakao.maps.LatLng(me.lat, me.lng);
-      if (meMark) meMark.setMap(null);
-      const el = document.createElement("div"); el.className = "me"; el.title = "내 위치";
-      meMark = new kakao.maps.CustomOverlay({position: ll, content: el, zIndex: 5}); meMark.setMap(map);
-      map.setLevel(4); map.setCenter(ll);
-    }, () => alert("위치 권한이 꺼져 있습니다. 지도를 직접 옮겨서 보실 수 있습니다."));
-  };
+  $("near").onclick = () => locate(true);
+  if (me) setMe(me.lat, me.lng, me.name);
   fetch("data/summary.json").then(r => r.json()).then(async s => {
     COUNTS = s["지도에_실린_수"]; chips(); homeCounts();
     await Promise.all([...on].map(load)); draw();

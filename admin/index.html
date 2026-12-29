@@ -80,6 +80,7 @@
   #tabs button[data-n]:not([data-n=""])::after { content:attr(data-n); position:absolute; top:2px; left:calc(50% + 6px); min-width:18px; padding:1px 5px; border-radius:999px; background:#e5484d; color:#fff; font-size:11px; font-weight:700; }
   #toast { position:fixed; left:50%; bottom:calc(86px + env(safe-area-inset-bottom)); transform:translateX(-50%); max-width:92vw; background:#13201A; color:#fff; padding:11px 18px; border-radius:999px; font-size:14px; z-index:300; opacity:0; pointer-events:none; transition:opacity .2s; text-align:center; }
   #toast.on { opacity:1; }
+  .auto { margin-top:6px; padding:8px 11px; border-radius:10px; background:#F0F4F2; font-size:14px; font-weight:600; } .auto.bad { background:#FDECEC; color:#B3261E; }
 </style>
 </head>
 <body>
@@ -99,6 +100,10 @@ const KINDS = { hospital:"동물병원", grooming:"미용", boarding:"호텔·�
   exhibition:"펫카페·전시", shop:"용품점", cafe:"동반 카페·식당", stay:"동반 펜션·숙소", tour:"동반 여행·장소", culture:"동반 문화시설" };
 const STATUS = { pending:["심사 중","#8A5A00","#FFF1CF"], approved:["승인됨","#1d7a4a","#e3f6ea"], rejected:["승인 안 됨","#6b7280","#eef0f3"] };
 const chip = s => `<span class="st" style="color:${STATUS[s][1]};background:${STATUS[s][2]}">${STATUS[s][0]}</span>`;
+// 사업자등록번호 끝자리 검산: 잘못 적은 번호를 바로 걸러 준다
+const bizOk = b => { if (!/^\d{10}$/.test(b) || /^(\d)\1+$/.test(b)) return false; const w = [1,3,7,1,3,7,1,3,5]; let s = Math.floor(+b[8] * 5 / 10); w.forEach((x, i) => s += x * b[i]); return (10 - s % 10) % 10 === +b[9]; };
+const stay = (id, m) => { const e = $(id); if (e) { e.textContent = m; e.hidden = false; } else toast(m); };   // 읽고 전화할 수 있게 화면에 남긴다
+const telKey = t => String(t || "").replace(/[^0-9]/g, "").replace(/^82/, "0");
 const bizFmt = b => String(b).replace(/^(\d{3})(\d{2})(\d{5})$/, "$1-$2-$3");
 const shopLink = (kind, id) => `../#s=${encodeURIComponent(kind)}/${encodeURIComponent(id)}`;
 const toast = m => { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2200); };
@@ -232,6 +237,7 @@ function claimForm(s, status) {
       <label>사업자등록번호 (숫자 10자리)<input id="biz" inputmode="numeric" maxlength="12" placeholder="000-00-00000" autocomplete="off"></label>
       <label>연락받을 전화번호<input id="ct" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000"></label>
       <label>남길 말 (선택)<textarea id="mm" maxlength="300" placeholder="예: 2층으로 이사했어요 / 같이 하는 미용실도 있어요"></textarea></label>
+      <div id="cmsg" class="auto bad" role="alert" hidden></div>
       <button class="btn main big" id="send">사장님 확인 신청</button></section>`}`;
   $("#bk").onclick = () => go("mine");
   if (status === "pending") return;
@@ -239,6 +245,7 @@ function claimForm(s, status) {
     const biz = $("#biz").value.replace(/[^0-9]/g, ""), ct = $("#ct").value.trim();
     if (biz.length !== 10) return toast("사업자등록번호 10자리를 적어 주세요");
     if (ct.replace(/[^0-9]/g, "").length < 9 || ct.length > 20) return toast("전화번호를 다시 확인해 주세요");
+    if (!bizOk(biz)) return toast("사업자등록번호가 맞지 않아요. 사업자등록증을 보고 다시 적어 주세요");
     const row = { store_id: MP.sid(s), store_kind: s.kind, store_name: (s.name || "").slice(0, 80), biz_no: biz, contact: ct, memo: $("#mm").value.trim() || null };
     const g = gen, btn = $("#send"); btn.disabled = true;
     let { error } = await MP.sb.from("store_claims").insert(row);
@@ -247,7 +254,7 @@ function claimForm(s, status) {
       ({ error } = await MP.sb.from("store_claims").insert(row));
     }
     btn.disabled = false;
-    if (error) return toast(MP.say(error));
+    if (error) return stay("#cmsg", MP.say(error));
     toast("신청했어요. 승인되면 내 가게에서 바로 고칠 수 있어요");
     if (g === gen) go("mine");   // 기다리는 사이 다른 화면으로 옮겼으면 끌고 가지 않는다(알림은 보여 준다)
   };
@@ -382,6 +389,7 @@ function newStore() {
       <label>가게 전화 (선택)<input id="nt" type="tel" inputmode="tel" maxlength="20"></label>
       <label>사업자등록번호 (숫자 10자리)<input id="nb" inputmode="numeric" maxlength="12" placeholder="000-00-00000" autocomplete="off"></label>
       <label>연락받을 전화번호<input id="nc" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000"></label>
+      <div id="nmsg" class="auto bad" role="alert" hidden></div>
       <button class="btn main big" id="nsend">올리기 신청</button></section>`;
   let pos = null; const g = gen;   // 주소 찾기·올리기를 기다리는 사이 다른 화면으로 옮겼는지 본다
   $("#nfind").onclick = async () => {
@@ -404,13 +412,14 @@ function newStore() {
     if (tel && !/^[0-9+() -]{1,20}$/.test(tel)) return toast("가게 전화번호는 숫자로 적어 주세요");
     if (biz.length !== 10) return toast("사업자등록번호 10자리를 적어 주세요");
     if (ct.replace(/[^0-9]/g, "").length < 9 || ct.length > 20) return toast("연락받을 전화번호를 확인해 주세요");
+    if (!bizOk(biz)) return toast("사업자등록번호가 맞지 않아요. 사업자등록증을 보고 다시 적어 주세요");
     const kind = $("#nk").value;
     const btn = $("#nsend"); btn.disabled = true;
     const { data, error } = await MP.sb.from("new_stores").insert({ kind, name, addr: pos.addr, tel: tel || null, lat: pos.lat, lng: pos.lng }).select("id").single();
     if (error) { btn.disabled = false; return toast(MP.say(error)); }
     const { error: e2 } = await MP.sb.from("store_claims").insert({ store_id: "new-" + data.id, store_kind: kind, store_name: name.slice(0, 80), biz_no: biz, contact: ct, memo: "목록에 없는 새 가게" });
     btn.disabled = false;
-    if (e2) { await MP.sb.from("new_stores").delete().eq("id", data.id); return toast(MP.say(e2)); }
+    if (e2) { await MP.sb.from("new_stores").delete().eq("id", data.id); return stay("#nmsg", MP.say(e2)); }
     toast("올렸어요. 모여펫에서 확인하면 손님 화면에 보여요");
     if (g === gen) go("mine");   // 기다리는 사이 다른 화면으로 옮겼으면 끌고 가지 않는다
   };
@@ -426,20 +435,35 @@ async function todo() {
   const g = gen;
   $("#main").innerHTML = `<h2 class="h">승인 기다리는 것</h2><div id="tl" class="loading">불러오는 중…</div>`;
   const [c, n] = await Promise.all([
-    MP.sb.from("store_claims").select("id,store_id,store_kind,store_name,biz_no,contact,memo,created_at,profiles(nickname)").eq("status", "pending").order("created_at"),
+    MP.sb.from("store_claims").select("id,store_id,store_kind,store_name,user_id,biz_no,contact,memo,created_at,profiles(nickname)").eq("status", "pending").order("created_at"),
     MP.sb.from("new_stores").select("id,kind,name,addr,tel,created_at").eq("status", "pending").order("created_at")]);
   if (g !== gen) return;
   if (c.error || n.error) return ($("#tl").textContent = MP.say(c.error || n.error));
   if (c.data.length) MP.sb.rpc("log_admin_access", { p_action: "view store_claims", p_target: c.data.map(x => x.id).join(",") }).then(() => {}, () => {});
   const claims = c.data.filter(x => !x.store_id.startsWith("new-"));
   const fresh = n.data.map(s => ({ ...s, claim: c.data.find(x => x.store_id === "new-" + s.id) }));
+  // 자동으로 견줘 본 결과: 겹치는 번호, 이미 주인이 있는 가게, 공개된 가게 전화와 같은지
+  const shops = await Promise.all(claims.map(x => findStore(x.store_kind, x.store_id).catch(() => null)));
+  const idsOf = x => { const k = claims.indexOf(x), p = k < 0 ? null : shops[k]; return p ? [...new Set([x.store_id, ...MP.sids(p)])] : [x.store_id]; };
+  const { data: ap, error: ae } = c.data.length ? await MP.sb.from("store_claims").select("store_id,store_name,user_id,biz_no,contact").eq("status", "approved")
+    .or(`biz_no.in.(${[...new Set(c.data.map(x => x.biz_no))].join(",")}),store_id.in.(${[...new Set(c.data.flatMap(idsOf))].join(",")})`) : { data: [] };
+  if (g !== gen) return;
+  const auto = (x, shop) => { const o = [];
+    const ids = idsOf(x); if (ae) o.push(["bad", "겹치는지 확인하지 못했어요. 새로고침한 뒤 승인해 주세요"]);
+    if (c.data.some(a => a !== x && a.user_id !== x.user_id && ids.includes(a.store_id))) o.push(["bad", "다른 사람도 같은 가게를 신청했어요"]);
+    const own = (ap || []).find(a => ids.includes(a.store_id) && a.user_id !== x.user_id); if (own) o.push(["bad", "이미 승인된 사장님이 있는 가게예요"]);
+    const same = [...(ap || []), ...c.data].filter(a => a.store_id !== x.store_id && a.biz_no === x.biz_no); if (same.length) o.push(["", "같은 사업자번호: " + [...new Set(same.map(a => a.store_name))].join(", ")]);
+    if (!bizOk(x.biz_no)) o.push(["bad", "사업자번호 형식이 맞지 않아요"]);
+    if (shop && shop.tel) o.push(telKey(shop.tel) === telKey(x.contact) ? ["", "공개된 가게 전화를 적었어요. 이 번호로 걸면 확인할 수 있어요"] : ["", "공개된 가게 전화: " + shop.tel]);
+    return o.map(([k, t]) => `<div class="auto ${k}">${esc(t)}</div>`).join(""); };
   const nick = x => esc((x.profiles && x.profiles.nickname) || "");
   $("#tl").className = "";
   $("#tl").innerHTML = `<h3 class="h3">사장님 확인 신청 ${claims.length}건</h3>`
-    + (claims.map(x => `<section class="card" data-c="${x.id}">
+    + (claims.map((x, i) => `<section class="card" data-c="${x.id}">
         <div class="kind">${esc(KINDS[x.store_kind] || "")}</div><b>${esc(x.store_name)}</b>
         <div class="sub">${nick(x)} · ${esc(MP.ymd(x.created_at))} 신청</div>
         <div class="kv"><span>사업자번호</span><b>${esc(bizFmt(x.biz_no))}</b></div><div class="kv"><span>연락처</span><b>${esc(x.contact)}</b></div>
+        ${auto(x, shops[i])}
         ${x.memo ? `<div class="kv"><span>남긴 말</span><span>${esc(x.memo)}</span></div>` : ""}
         <div class="btns"><button class="btn main" data-a="ok">승인</button><button class="btn" data-a="no">거절</button><a class="btn" target="_blank" rel="noopener" href="${shopLink(x.store_kind, x.store_id)}">가게 보기</a></div></section>`).join("")
       || `<p class="sub pad">없어요.</p>`)
@@ -447,7 +471,7 @@ async function todo() {
     + (fresh.map(s => `<section class="card" data-n="${s.id}">
         <div class="kind">${esc(KINDS[s.kind] || "")}</div><b>${esc(s.name)}</b><div class="sub">${esc(s.addr)}${s.tel ? " · " + esc(s.tel) : ""}</div>
         <div class="sub">${nick(s.claim || {})} · ${esc(MP.ymd(s.created_at))} 신청</div>
-        ${s.claim ? `<div class="kv"><span>사업자번호</span><b>${esc(bizFmt(s.claim.biz_no))}</b></div><div class="kv"><span>연락처</span><b>${esc(s.claim.contact)}</b></div>` : ""}
+        ${s.claim ? `<div class="kv"><span>사업자번호</span><b>${esc(bizFmt(s.claim.biz_no))}</b></div><div class="kv"><span>연락처</span><b>${esc(s.claim.contact)}</b></div>${auto(s.claim, null)}` : ""}
         <div class="btns"><button class="btn main" data-a="ok">승인</button><button class="btn" data-a="no">거절</button><a class="btn" target="_blank" rel="noopener" href="https://map.kakao.com/?q=${encodeURIComponent(s.name + " " + s.addr)}">지도에서 확인</a></div></section>`).join("")
       || `<p class="sub pad">없어요.</p>`)
     + `<p class="sub pad">사업자번호는 국세청 홈택스의 '사업자 상태 조회'에서 확인할 수 있어요.</p>`;
